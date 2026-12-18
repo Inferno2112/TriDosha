@@ -1,5 +1,5 @@
 {
-  "name": "tridosha-ai-backend",
+  "name": "tridosha-ai-server",
   "version": "1.0.0",
   "description": "Backend system for TriDosha AI preventive healthcare application",
   "main": "server.js",
