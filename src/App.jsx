@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from "react-router-dom"
 import Home from "./pages/Home"
 import Login from "./pages/Login"
 import Signup from "./pages/Signup"
+import Dashboard from "./pages/Dashboard"
+import Assessment from "./pages/Assessment"
 import Chat from "./pages/Chat"
 import History from "./pages/History"
 import Result from "./pages/Result"
@@ -14,6 +16,14 @@ function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route
+        path="/dashboard"
+        element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
+      />
+      <Route
+        path="/assessment"
+        element={<ProtectedRoute><Assessment /></ProtectedRoute>}
+      />
       <Route
         path="/chat"
         element={<ProtectedRoute><Chat /></ProtectedRoute>}
@@ -30,7 +40,6 @@ function App() {
         path="/settings"
         element={<ProtectedRoute><Settings /></ProtectedRoute>}
       />
-      <Route path="/dashboard" element={<Navigate to="/chat" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

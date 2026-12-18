@@ -2,21 +2,14 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Logo from './Logo'
 import { cn } from '../utils/cn'
-
-function readUserEmail() {
-  if (typeof window === 'undefined') return ''
-  try {
-    const user = JSON.parse(window.localStorage.getItem('user') || '{}')
-    return typeof user?.email === 'string' ? user.email : ''
-  } catch {
-    return ''
-  }
-}
+import { getCurrentUser } from '../utils/storage'
 
 const PRIMARY_NAV = [
-  { label: 'Chat', path: '/chat', icon: IconChat },
-  { label: 'History', path: '/history', icon: IconHistory },
+  { label: 'Dashboard', path: '/dashboard', icon: IconDashboard },
+  { label: 'Assessment', path: '/assessment', icon: IconAssessment },
   { label: 'Result', path: '/result', icon: IconResult },
+  { label: 'History', path: '/history', icon: IconHistory },
+  { label: 'Chat', path: '/chat', icon: IconChat },
 ]
 
 const SECONDARY_NAV = [
@@ -30,10 +23,11 @@ export function Sidebar() {
     if (typeof window === 'undefined') return true
     return window.innerWidth >= 1024
   })
-  const [userEmail] = useState(readUserEmail)
+  const [user] = useState(() => getCurrentUser() || {})
+  const userLabel = user.name || user.email || ''
 
   const isActive = (path) =>
-    location.pathname === path || (path === '/chat' && location.pathname === '/')
+    location.pathname === path || (path === '/dashboard' && location.pathname === '/')
 
   return (
     <aside
@@ -51,9 +45,9 @@ export function Sidebar() {
         {isOpen ? (
           <button
             type="button"
-            onClick={() => navigate('/chat')}
+            onClick={() => navigate('/dashboard')}
             className="rounded-lg px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-            aria-label="Go to chat"
+            aria-label="Go to dashboard"
           >
             <Logo />
           </button>
@@ -96,17 +90,17 @@ export function Sidebar() {
             </li>
           ))}
         </ul>
-        {isOpen && userEmail ? (
+        {isOpen && userLabel ? (
           <div
             className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-50/70 px-3 py-2.5 ring-1 ring-emerald-100"
-            title={userEmail}
+            title={user.email || userLabel}
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white">
-              {userEmail.slice(0, 1).toUpperCase() || 'U'}
+              {userLabel.slice(0, 1).toUpperCase() || 'U'}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium text-slate-800">
-                {userEmail}
+                {userLabel}
               </p>
               <p className="text-[11px] text-slate-500">Signed in</p>
             </div>
@@ -140,6 +134,44 @@ function NavButton({ item, active, collapsed, onClick }) {
       />
       {!collapsed && <span className="truncate">{item.label}</span>}
     </button>
+  )
+}
+
+function IconDashboard({ className }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="7" height="9" rx="1.5" />
+      <rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" />
+      <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </svg>
+  )
+}
+
+function IconAssessment({ className }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M9 11l3 3L22 4" />
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+    </svg>
   )
 }
 

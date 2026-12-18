@@ -1,26 +1,40 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
 import { PageHeader } from '../components/PageHeader'
-
-function readUserEmail() {
-  if (typeof window === 'undefined') return ''
-  try {
-    const user = JSON.parse(window.localStorage.getItem('user') || '{}')
-    return typeof user?.email === 'string' ? user.email : ''
-  } catch {
-    return ''
-  }
-}
+import { getHealthCheck } from '../utils/api'
+import { clearAuthSession, getCurrentUser } from '../utils/storage'
 
 function Settings() {
   const navigate = useNavigate()
-  const [userEmail] = useState(readUserEmail)
+  const [user] = useState(() => getCurrentUser() || {})
+  const [backendStatus, setBackendStatus] = useState('Checking...')
+
+  useEffect(() => {
+    let active = true
+    getHealthCheck()
+      .then((res) => {
+        if (active) {
+          setBackendStatus(res?.data?.message || 'Connected')
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setBackendStatus('Unavailable')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleLogout = () => {
-    localStorage.removeItem('user')
+    clearAuthSession()
     navigate('/login')
   }
+
+  const displayName = user.name || user.email || 'User'
+  const avatarLetter = displayName.slice(0, 1).toUpperCase() || 'U'
 
   return (
     <AppShell>
@@ -33,14 +47,31 @@ function Settings() {
         <Panel title="Account" description="Your signed-in identity.">
           <div className="flex items-center gap-4">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
-              {userEmail.slice(0, 1).toUpperCase() || 'U'}
+              {avatarLetter}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-900">
-                {userEmail || 'Not signed in'}
+                {user.name || 'TriDosha Member'}
               </p>
-              <p className="text-xs text-slate-500">Demo account</p>
+              <p className="truncate text-xs text-slate-500">
+                {user.email || 'Not signed in'}
+              </p>
             </div>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Backend Connection"
+          description="Status of the TriDosha AI API server."
+        >
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-slate-900">API Server</p>
+              <p className="text-xs text-slate-500">{backendStatus}</p>
+            </div>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-100">
+              {backendStatus === 'Unavailable' ? 'Offline' : 'Connected'}
+            </span>
           </div>
         </Panel>
 

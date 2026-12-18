@@ -1,9 +1,11 @@
 import { motion } from "framer-motion"
 import { Link } from "react-router-dom"
 import Logo from "./Logo"
+import { isAuthenticated } from "../utils/storage"
 
 function Navbar() {
   const navItems = ["Home", "About", "Services", "Products", "Blog"]
+  const loggedIn = isAuthenticated()
 
   return (
     <header className="sticky top-4 z-50 px-4 pt-4 md:px-20">
@@ -30,15 +32,21 @@ function Navbar() {
         </nav>
 
         <div className="flex items-center gap-3">
-          {/* <button className="hidden rounded-full px-3 py-2 text-sm text-slate-700 transition hover:bg-white/70 md:block">
-            Eng
-          </button> */}
-          <Link
-            to="/login"
-            className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:scale-[1.02]"
-          >
-            Login / Register
-          </Link>
+          {loggedIn ? (
+            <Link
+              to="/dashboard"
+              className="rounded-full bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-700"
+            >
+              Open Dashboard
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:scale-[1.02]"
+            >
+              Login / Register
+            </Link>
+          )}
         </div>
       </motion.div>
     </header>

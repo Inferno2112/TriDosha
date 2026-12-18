@@ -1,239 +1,352 @@
-import { useState, useEffect } from 'react'
-import { Sidebar } from '../components/Sidebar'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AppShell } from '../components/AppShell'
+import { PageHeader } from '../components/PageHeader'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/Card'
 import { Button } from '../components/Button'
-import { getHealthCheck, getTest } from '../utils/api'
+import { Badge } from '../components/Badge'
+import {
+  getAllSymptoms,
+  getHealthCheck,
+  getHealthHistory,
+  getRecommendationBySymptom,
+  getTest,
+} from '../utils/api'
+import { getCurrentUser } from '../utils/storage'
 
 function Dashboard() {
-  const user = JSON.parse(localStorage.getItem('user') || '{}')
-  const [stats] = useState({
-    consultations: 12,
-    reports: 8,
-    symptoms: 45,
-  })
+  const navigate = useNavigate()
+  const user = useMemo(() => getCurrentUser() || {}, [])
 
-  const [recentAssessments] = useState([
-    {
-      id: 1,
-      date: 'April 20, 2026',
-      condition: 'Vata Imbalance',
-      status: 'Completed',
-      severity: 'Moderate',
-    },
-    {
-      id: 2,
-      date: 'April 19, 2026',
-      condition: 'Pitta Aggravation',
-      status: 'Completed',
-      severity: 'Mild',
-    },
-    {
-      id: 3,
-      date: 'April 18, 2026',
-      condition: 'Kapha Excess',
-      status: 'In Progress',
-      severity: 'Mild',
-    },
-  ])
-
+  const [history, setHistory] = useState([])
+  const [symptomDoshaMap, setSymptomDoshaMap] = useState({})
   const [apiData, setApiData] = useState({
     healthCheck: null,
     test: null,
+    error: '',
   })
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    const fetchApiData = async () => {
+    let active = true
+    const loadDashboard = async () => {
       try {
-        const healthCheckData = await getHealthCheck()
-        const testData = await getTest()
+        const [healthRes, testRes, historyRes, symptomsRes] = await Promise.allSettled([
+          getHealthCheck(),
+          getTest(),
+          getHealthHistory(),
+          getAllSymptoms(),
+        ])
+
+        if (!active) return
+
         setApiData({
-          healthCheck: healthCheckData,
-          test: testData,
+          healthCheck: healthRes.status === 'fulfilled' ? healthRes.value : null,
+          test: testRes.status === 'fulfilled' ? testRes.value : null,
+          error:
+            healthRes.status === 'rejected'
+              ? healthRes.reason?.message || 'Backend unreachable'
+              : '',
         })
-      } catch (error) {
-        console.error('Error fetching API data:', error)
+
+        if (historyRes.status === 'fulfilled') {
+          setHistory(Array.isArray(historyRes.value?.data?.history) ? historyRes.value.data.history : [])
+        }
+
+        if (symptomsRes.status === 'fulfilled') {
+          const map = {}
+          for (const item of symptomsRes.value?.data?.symptoms || []) {
+            map[item.symptom.toLowerCase()] = item.dosha
+          }
+          setSymptomDoshaMap(map)
+        }
+      } finally {
+        if (active) setIsLoading(false)
       }
     }
-    fetchApiData()
+
+    loadDashboard()
+    return () => {
+      active = false
+    }
   }, [])
 
-  const getSeverityColor = (severity) => {
-    switch (severity) {
-      case 'Severe':
-        return 'text-red-600 bg-red-50'
-      case 'Moderate':
-        return 'text-yellow-600 bg-yellow-50'
-      case 'Mild':
-        return 'text-green-600 bg-green-50'
-      default:
-        return 'text-slate-600 bg-slate-50'
+  const stats = useMemo(() => {
+    const total = history.length
+    const unique = new Set(history.map((item) => (item.symptom || '').toLowerCase())).size
+    const avgSeverity =
+      total > 0
+        ? (
+            history.reduce((sum, item) => sum + (item.severityScore || 1), 0) / total
+          ).toFixed(1)
+        : '0.0'
+    return { total, unique, avgSeverity }
+  }, [history])
+
+  const doshaCounts = useMemo(() => {
+    const counts = { Vata: 0, Pitta: 0, Kapha: 0 }
+    for (const item of history) {
+      const dosha = symptomDoshaMap[(item.symptom || '').toLowerCase()]
+      if (dosha && counts[dosha] !== undefined) {
+        counts[dosha] += 1
+      }
+    }
+    const maxCount = Math.max(1, counts.Vata, counts.Pitta, counts.Kapha)
+    return {
+      Vata: Math.round((counts.Vata / maxCount) * 100),
+      Pitta: Math.round((counts.Pitta / maxCount) * 100),
+      Kapha: Math.round((counts.Kapha / maxCount) * 100),
+      hasData: counts.Vata + counts.Pitta + counts.Kapha > 0,
+    }
+  }, [history, symptomDoshaMap])
+
+  const handleViewAssessment = async (symptom) => {
+    try {
+      const res = await getRecommendationBySymptom(symptom)
+      navigate('/result', { state: { assessment: res?.data?.recommendations } })
+    } catch {
+      navigate('/result')
     }
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      {/* Sidebar */}
-      <Sidebar />
+    <AppShell>
+      <PageHeader
+        eyebrow="Overview"
+        title="Dashboard"
+        description={`Welcome back, ${user.name || user.email || 'User'}.`}
+      />
 
-      {/* Main Content */}
-      <main className="ml-20 w-full lg:ml-64">
-        <div className="p-6 lg:p-8">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">Dashboard</h1>
-            <p className="mt-2 text-slate-600">Welcome back, <span className="font-semibold">{user.email}</span>!</p>
-          </div>
-
-          {/* API Data */}
-          <div className="mb-8">
-            <h2 className="text-xl font-semibold text-slate-900 mb-4">API Status</h2>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Health Check</CardTitle>
-                  <CardDescription>Backend connection status</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-slate-600">
-                    {apiData.healthCheck ? apiData.healthCheck.data.message : 'Loading...'}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Test Endpoint</CardTitle>
-                  <CardDescription>API test response</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-slate-600">
-                    {apiData.test ? apiData.test.data.message : 'Loading...'}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-
-          {/* Stats Grid */}
-          <div className="mb-8 grid gap-6 md:grid-cols-3">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-2xl">📋 {stats.consultations}</CardTitle>
-                <CardDescription>Total Consultations</CardDescription>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-2xl">📊 {stats.reports}</CardTitle>
-                <CardDescription>Reports Generated</CardDescription>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-2xl">🩺 {stats.symptoms}</CardTitle>
-                <CardDescription>Symptoms Tracked</CardDescription>
-              </CardHeader>
-            </Card>
-          </div>
-
-          {/* Health Status Overview */}
-          <div className="mb-8 grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Health Status Overview</CardTitle>
-                <CardDescription>Your current constitutional balance</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="font-medium text-slate-700">Vata</span>
-                      <span className="text-sm text-slate-500">65%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-200">
-                      <div className="h-full w-[65%] rounded-full bg-blue-500"></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="font-medium text-slate-700">Pitta</span>
-                      <span className="text-sm text-slate-500">40%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-200">
-                      <div className="h-full w-[40%] rounded-full bg-orange-500"></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="font-medium text-slate-700">Kapha</span>
-                      <span className="text-sm text-slate-500">55%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-200">
-                      <div className="h-full w-[55%] rounded-full bg-green-500"></div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-                <CardDescription>Common tasks and functions</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <Button variant="primary" className="w-full justify-start" size="lg">
-                    🩺 New Assessment
-                  </Button>
-                  <Button variant="secondary" className="w-full justify-start" size="lg">
-                    📋 View Reports
-                  </Button>
-                  <Button variant="secondary" className="w-full justify-start" size="lg">
-                    📜 Check History
-                  </Button>
-                  <Button variant="outline" className="w-full justify-start" size="lg">
-                    ⚙️ Settings
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Recent Assessments */}
+      <div className="mx-auto max-w-6xl space-y-8 px-6 py-8 lg:px-10">
+        <div className="grid gap-4 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Recent Assessments</CardTitle>
-              <CardDescription>Your latest health assessments</CardDescription>
+              <CardTitle className="text-lg">Backend Health Check</CardTitle>
+              <CardDescription>Live API connection status</CardDescription>
             </CardHeader>
             <CardContent>
+              {apiData.healthCheck ? (
+                <div className="flex items-center gap-2">
+                  <Badge variant="success">Connected</Badge>
+                  <span className="text-sm text-slate-600">
+                    {apiData.healthCheck.data?.message}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-sm text-slate-500">
+                  {apiData.error || 'Checking backend...'}
+                </span>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">API Test Endpoint</CardTitle>
+              <CardDescription>Express & MongoDB service check</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {apiData.test ? (
+                <div className="flex items-center gap-2">
+                  <Badge variant="primary">Active</Badge>
+                  <span className="text-sm text-slate-600">
+                    {apiData.test.data?.message}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-sm text-slate-500">
+                  {apiData.error || 'Checking endpoint...'}
+                </span>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">📋 {stats.total}</CardTitle>
+              <CardDescription>Total Symptom Logs</CardDescription>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">🩺 {stats.unique}</CardTitle>
+              <CardDescription>Unique Symptoms Tracked</CardDescription>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">📊 {stats.avgSeverity} / 5</CardTitle>
+              <CardDescription>Average Severity Score</CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Dosha Signal Overview</CardTitle>
+              <CardDescription>
+                {doshaCounts.hasData
+                  ? 'Distribution across your logged symptoms'
+                  : 'Log your first symptom to calculate your dosha balance'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-medium text-slate-700">Vata</span>
+                    <span className="text-sm text-slate-500">{doshaCounts.Vata}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-sky-500 transition-all"
+                      style={{ width: `${doshaCounts.Vata}%` }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-medium text-slate-700">Pitta</span>
+                    <span className="text-sm text-slate-500">{doshaCounts.Pitta}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-amber-500 transition-all"
+                      style={{ width: `${doshaCounts.Pitta}%` }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-medium text-slate-700">Kapha</span>
+                    <span className="text-sm text-slate-500">{doshaCounts.Kapha}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-emerald-600 transition-all"
+                      style={{ width: `${doshaCounts.Kapha}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Quick Actions</CardTitle>
+              <CardDescription>Jump straight into TriDosha tools</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <Button
+                  variant="primary"
+                  className="w-full justify-start bg-emerald-600 hover:bg-emerald-700"
+                  size="md"
+                  onClick={() => navigate('/assessment')}
+                >
+                  🩺 New Symptom Assessment
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="w-full justify-start"
+                  size="md"
+                  onClick={() => navigate('/result')}
+                >
+                  📋 View Latest Results
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="w-full justify-start"
+                  size="md"
+                  onClick={() => navigate('/history')}
+                >
+                  📜 Check Health History
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  size="md"
+                  onClick={() => navigate('/chat')}
+                >
+                  💬 Open AI Chat
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Recent Assessments</CardTitle>
+            <CardDescription>Your latest logged symptoms from MongoDB</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <p className="text-sm text-slate-500">Loading assessments...</p>
+            ) : history.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No assessments logged yet. Click &ldquo;New Symptom Assessment&rdquo; to begin.
+              </p>
+            ) : (
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-slate-200">
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">Date</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">Condition</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">Status</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">Severity</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">Action</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
+                        Date
+                      </th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
+                        Symptom
+                      </th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
+                        Profile
+                      </th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
+                        Severity
+                      </th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
+                        Action
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {recentAssessments.map((assessment) => (
-                      <tr key={assessment.id} className="border-b border-slate-100 hover:bg-slate-50">
-                        <td className="px-4 py-4 text-sm text-slate-900">{assessment.date}</td>
-                        <td className="px-4 py-4 text-sm text-slate-900">{assessment.condition}</td>
-                        <td className="px-4 py-4 text-sm">
-                          <span className="inline-flex rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">
-                            {assessment.status}
-                          </span>
+                    {history.slice(0, 5).map((item) => (
+                      <tr
+                        key={item._id}
+                        className="border-b border-slate-100 hover:bg-slate-50"
+                      >
+                        <td className="px-4 py-3 text-sm text-slate-600">
+                          {new Date(item.date).toLocaleDateString()}
                         </td>
-                        <td className="px-4 py-4 text-sm">
-                          <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${getSeverityColor(assessment.severity)}`}>
-                            {assessment.severity}
-                          </span>
+                        <td className="px-4 py-3 text-sm font-medium capitalize text-slate-900">
+                          {item.symptom}
                         </td>
-                        <td className="px-4 py-4 text-sm">
-                          <Button variant="outline" size="sm">
+                        <td className="px-4 py-3 text-xs capitalize text-slate-600">
+                          {item.ageGroup} • {item.lifestyle} • {item.activityLevel}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          <Badge
+                            variant={
+                              item.severityScore >= 4
+                                ? 'danger'
+                                : item.severityScore === 3
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                          >
+                            {item.severityScore} / 5
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewAssessment(item.symptom)}
+                          >
                             View
                           </Button>
                         </td>
@@ -242,11 +355,11 @@ function Dashboard() {
                   </tbody>
                 </table>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </AppShell>
   )
 }
 
