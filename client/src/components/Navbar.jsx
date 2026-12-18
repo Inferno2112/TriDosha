@@ -1,11 +1,11 @@
-import { motion } from "framer-motion"
-import { Link } from "react-router-dom"
-import Logo from "./Logo"
-import { isAuthenticated } from "../utils/storage"
+import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import Logo from './Logo';
+import { isAuthenticated } from '../utils/storage';
 
 function Navbar() {
-  const navItems = ["Home", "About", "Services", "Products", "Blog"]
-  const loggedIn = isAuthenticated()
+  const navItems = ['Home', 'About', 'Services', 'Products', 'Blog'];
+  const loggedIn = isAuthenticated();
 
   return (
     <header className="sticky top-4 z-50 px-4 pt-4 md:px-20">
@@ -50,7 +50,7 @@ function Navbar() {
         </div>
       </motion.div>
     </header>
-  )
+  );
 }
 
-export default Navbar
+export default Navbar;

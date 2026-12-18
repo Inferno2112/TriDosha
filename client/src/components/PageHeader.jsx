@@ -11,12 +11,10 @@ export function PageHeader({ eyebrow, title, description, actions }) {
           <h1 className="mt-1 truncate text-[22px] font-semibold tracking-tight text-slate-900">
             {title}
           </h1>
-          {description ? (
-            <p className="mt-1 text-sm text-slate-500">{description}</p>
-          ) : null}
+          {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
     </header>
-  )
+  );
 }

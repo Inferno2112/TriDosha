@@ -1,9 +1,9 @@
 const parseTimeToMinutes = (timeStr) => {
-  if (!timeStr || typeof timeStr !== "string" || !timeStr.includes(":")) {
-    throw new Error("Invalid time format. Use HH:MM in 24-hour format.");
+  if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) {
+    throw new Error('Invalid time format. Use HH:MM in 24-hour format.');
   }
 
-  const [hoursRaw, minutesRaw] = timeStr.split(":");
+  const [hoursRaw, minutesRaw] = timeStr.split(':');
   const hours = Number(hoursRaw);
   const minutes = Number(minutesRaw);
 
@@ -15,7 +15,7 @@ const parseTimeToMinutes = (timeStr) => {
     minutes < 0 ||
     minutes > 59
   ) {
-    throw new Error("Invalid time format. Use HH:MM in 24-hour format.");
+    throw new Error('Invalid time format. Use HH:MM in 24-hour format.');
   }
 
   return hours * 60 + minutes;
@@ -26,21 +26,21 @@ const formatMinutesToTime = (totalMinutes) => {
   if (minutes < 0) {
     minutes += 24 * 60;
   }
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(minutes % 60).padStart(2, "0");
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
   return `${hh}:${mm}`;
 };
 
 const getIntensityConfig = (profile = {}) => {
-  const isElderly = profile.ageGroup === "elderly";
-  const isLowActivity = profile.activityLevel === "low";
-  const isHighActivity = profile.activityLevel === "high";
+  const isElderly = profile.ageGroup === 'elderly';
+  const isLowActivity = profile.activityLevel === 'low';
+  const isHighActivity = profile.activityLevel === 'high';
 
   return {
     isElderly,
     isLowActivity,
     isHighActivity,
-    lifestyle: profile.lifestyle || "other"
+    lifestyle: profile.lifestyle || 'other',
   };
 };
 
@@ -57,24 +57,24 @@ const parseOffsetToMinutes = (offset, wakeMins, sleepMins) => {
   const sign = match[1];
   const value = Number(match[2]);
   const unit = match[3].toLowerCase();
-  const delta = unit === "h" ? value * 60 : value;
+  const delta = unit === 'h' ? value * 60 : value;
 
-  if (sign === "+") {
+  if (sign === '+') {
     return wakeMins + delta;
   }
   return sleepMins - delta;
 };
 
 const shouldIncludeActivity = (activityName, intensity) => {
-  const lower = (activityName || "").toLowerCase();
-  if (intensity.isElderly && (lower.includes("kapalbhati") || lower.includes("intense"))) {
+  const lower = (activityName || '').toLowerCase();
+  if (intensity.isElderly && (lower.includes('kapalbhati') || lower.includes('intense'))) {
     return false;
   }
   return true;
 };
 
 const adjustStepDetails = (step, intensity) => {
-  let details = step.details || "";
+  let details = step.details || '';
   if (intensity.isElderly) {
     details = `${details} (Light intensity for elderly profile.)`;
   } else if (intensity.isLowActivity) {
@@ -83,9 +83,9 @@ const adjustStepDetails = (step, intensity) => {
     details = `${details} (Moderate intensity allowed for active profile.)`;
   }
 
-  if (intensity.lifestyle === "student") {
+  if (intensity.lifestyle === 'student') {
     details = `${details} Flexible timing window: +/-20 minutes.`;
-  } else if (intensity.lifestyle === "working") {
+  } else if (intensity.lifestyle === 'working') {
     details = `${details} Keep this step on fixed schedule.`;
   }
 
@@ -93,8 +93,8 @@ const adjustStepDetails = (step, intensity) => {
 };
 
 const generateRoutine = (wakeUpTime, sleepTime, recommendations, profileInput = {}) => {
-  if (!recommendations || typeof recommendations !== "object") {
-    throw new Error("Invalid recommendations input for routine generation.");
+  if (!recommendations || typeof recommendations !== 'object') {
+    throw new Error('Invalid recommendations input for routine generation.');
   }
 
   const profile = recommendations.profile || profileInput || {};
@@ -103,7 +103,7 @@ const generateRoutine = (wakeUpTime, sleepTime, recommendations, profileInput = 
   const sleepMins = parseTimeToMinutes(sleepTime);
   const template = recommendations.routineTemplate || {};
 
-  const periods = ["morning", "afternoon", "evening", "night"];
+  const periods = ['morning', 'afternoon', 'evening', 'night'];
   const timeline = [];
 
   periods.forEach((period) => {
@@ -117,7 +117,7 @@ const generateRoutine = (wakeUpTime, sleepTime, recommendations, profileInput = 
       timeline.push({
         time: formatMinutesToTime(minutes),
         activity: step.activity,
-        details: adjustStepDetails(step, intensity)
+        details: adjustStepDetails(step, intensity),
       });
     });
   });

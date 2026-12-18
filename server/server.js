@@ -1,18 +1,18 @@
-const express = require("express");
-const cors = require("cors");
-const dotenv = require("dotenv");
-const connectDB = require("./config/db");
+const express = require('express');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const connectDB = require('./config/db');
 
-const authRoutes = require("./routes/authRoutes");
-const healthRoutes = require("./routes/healthRoutes");
-const recommendationRoutes = require("./routes/recommendationRoutes");
+const authRoutes = require('./routes/authRoutes');
+const healthRoutes = require('./routes/healthRoutes');
+const recommendationRoutes = require('./routes/recommendationRoutes');
 
 dotenv.config();
 
 const app = express();
 
-const allowedOrigins = (process.env.CORS_ORIGINS || "")
-  .split(",")
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
@@ -28,46 +28,46 @@ app.use(
         return callback(null, true);
       }
 
-      return callback(new Error("CORS blocked for this origin"));
+      return callback(new Error('CORS blocked for this origin'));
     },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
-  })
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
 );
 app.use(express.json());
 
-app.get("/api/health-check", (req, res) => {
+app.get('/api/health-check', (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      message: "TriDosha AI backend is running."
-    }
+      message: 'TriDosha AI backend is running.',
+    },
   });
 });
 
-app.get("/api/test", (req, res) => {
+app.get('/api/test', (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      message: "Backend is working"
-    }
+      message: 'Backend is working',
+    },
   });
 });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/health", healthRoutes);
-app.use("/api/recommendations", recommendationRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/health', healthRoutes);
+app.use('/api/recommendations', recommendationRoutes);
 
 app.use((req, res) => {
-  res.status(404).json({ success: false, error: "Route not found" });
+  res.status(404).json({ success: false, error: 'Route not found' });
 });
 
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error(err);
   res.status(err.status || 500).json({
     success: false,
-    error: err.message || "Internal server error"
+    error: err.message || 'Internal server error',
   });
 });
 
@@ -80,6 +80,6 @@ connectDB()
     });
   })
   .catch((error) => {
-    console.error("Failed to connect to database:", error.message);
+    console.error('Failed to connect to database:', error.message);
     process.exit(1);
   });

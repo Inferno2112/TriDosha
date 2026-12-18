@@ -1,0 +1,7 @@
+node_modules
+dist
+package-lock.json
+client/dist
+client/package-lock.json
+server/package-lock.json
+server/data/ayurvedaData.json

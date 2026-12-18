@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport } from 'ai'
-import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/PageHeader'
-import { Alert } from '../components/Alert'
-import ChatMarkdown from '../components/ChatMarkdown'
-import { cn } from '../utils/cn'
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
+import { AppShell } from '../components/AppShell';
+import { PageHeader } from '../components/PageHeader';
+import { Alert } from '../components/Alert';
+import ChatMarkdown from '../components/ChatMarkdown';
+import { cn } from '../utils/cn';
 
 function getCurrentUserId() {
   try {
-    const raw = localStorage.getItem('user')
-    if (!raw) return 'anonymous'
-    const parsed = JSON.parse(raw)
+    const raw = localStorage.getItem('user');
+    if (!raw) return 'anonymous';
+    const parsed = JSON.parse(raw);
     return typeof parsed?.email === 'string' && parsed.email.length > 0
       ? parsed.email
-      : 'anonymous'
+      : 'anonymous';
   } catch {
-    return 'anonymous'
+    return 'anonymous';
   }
 }
 
@@ -37,10 +37,10 @@ const SUGGESTIONS = [
     title: 'Pitta-friendly foods',
     prompt: 'Which foods should I favor and avoid for a Pitta imbalance?',
   },
-]
+];
 
 function Chat() {
-  const userId = useMemo(() => getCurrentUserId(), [])
+  const userId = useMemo(() => getCurrentUserId(), []);
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -50,42 +50,42 @@ function Chat() {
         }),
       }),
     [userId],
-  )
-  const { messages, sendMessage, status, stop, error } = useChat({ transport })
+  );
+  const { messages, sendMessage, status, stop, error } = useChat({ transport });
 
-  const [input, setInput] = useState('')
-  const scrollRef = useRef(null)
-  const textareaRef = useRef(null)
+  const [input, setInput] = useState('');
+  const scrollRef = useRef(null);
+  const textareaRef = useRef(null);
 
-  const isStreaming = status === 'submitted' || status === 'streaming'
-  const isEmpty = messages.length === 0
+  const isStreaming = status === 'submitted' || status === 'streaming';
+  const isEmpty = messages.length === 0;
 
   useEffect(() => {
-    const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [messages, status])
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, status]);
 
   const handleSend = (text) => {
-    const trimmed = text.trim()
-    if (!trimmed || isStreaming) return
-    sendMessage({ text: trimmed })
-    setInput('')
-    if (textareaRef.current) textareaRef.current.style.height = 'auto'
-  }
+    const trimmed = text.trim();
+    if (!trimmed || isStreaming) return;
+    sendMessage({ text: trimmed });
+    setInput('');
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+  };
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault()
-      handleSend(input)
+      event.preventDefault();
+      handleSend(input);
     }
-  }
+  };
 
   const handleInputChange = (event) => {
-    setInput(event.target.value)
-    const el = event.target
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`
-  }
+    setInput(event.target.value);
+    const el = event.target;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  };
 
   return (
     <AppShell contentClassName="flex min-h-screen flex-col">
@@ -95,10 +95,7 @@ function Chat() {
         description="Ask about Ayurveda, doshas, routines, and lifestyle guidance."
       />
 
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto px-4 py-8 lg:px-8"
-      >
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 lg:px-8">
         <div className="mx-auto w-full max-w-3xl">
           {isEmpty ? (
             <EmptyState onPick={(prompt) => handleSend(prompt)} />
@@ -108,22 +105,20 @@ function Chat() {
                 <ChatBubble key={message.id} message={message} />
               ))}
 
-              {isStreaming &&
-                messages[messages.length - 1]?.role !== 'assistant' && (
-                  <div className="flex justify-start">
-                    <div className="rounded-2xl rounded-bl-md bg-white px-4 py-3 text-slate-500 shadow-sm ring-1 ring-slate-200/80">
-                      <TypingDots />
-                    </div>
+              {isStreaming && messages[messages.length - 1]?.role !== 'assistant' && (
+                <div className="flex justify-start">
+                  <div className="rounded-2xl rounded-bl-md bg-white px-4 py-3 text-slate-500 shadow-sm ring-1 ring-slate-200/80">
+                    <TypingDots />
                   </div>
-                )}
+                </div>
+              )}
 
               {error && (
                 <Alert
                   variant="error"
                   title="Something went wrong"
                   description={
-                    error.message ||
-                    'The assistant could not respond. Please try again.'
+                    error.message || 'The assistant could not respond. Please try again.'
                   }
                 />
               )}
@@ -182,18 +177,17 @@ function Chat() {
             )}
           </div>
           <p className="mt-2 text-center text-[11px] text-slate-400">
-            TriDosha AI can make mistakes. Consult a qualified practitioner for
-            medical concerns.
+            TriDosha AI can make mistakes. Consult a qualified practitioner for medical concerns.
           </p>
         </div>
       </div>
     </AppShell>
-  )
+  );
 }
 
 function ChatBubble({ message }) {
-  const isUser = message.role === 'user'
-  const text = messagePartsToText(message)
+  const isUser = message.role === 'user';
+  const text = messagePartsToText(message);
 
   return (
     <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
@@ -214,15 +208,15 @@ function ChatBubble({ message }) {
         )}
       </div>
     </div>
-  )
+  );
 }
 
 function messagePartsToText(message) {
-  if (!Array.isArray(message.parts)) return ''
+  if (!Array.isArray(message.parts)) return '';
   return message.parts
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
-    .join('')
+    .join('');
 }
 
 function EmptyState({ onPick }) {
@@ -238,8 +232,7 @@ function EmptyState({ onPick }) {
         How can I help you today?
       </h2>
       <p className="mt-2 max-w-md text-sm text-slate-500">
-        Ask anything about Ayurveda — doshas, daily routines, symptoms, diet,
-        herbs, and more.
+        Ask anything about Ayurveda — doshas, daily routines, symptoms, diet, herbs, and more.
       </p>
       <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
         {SUGGESTIONS.map((suggestion) => (
@@ -252,14 +245,12 @@ function EmptyState({ onPick }) {
             <span className="text-sm font-semibold text-slate-900 transition group-hover:text-emerald-800">
               {suggestion.title}
             </span>
-            <span className="mt-1 line-clamp-2 text-xs text-slate-500">
-              {suggestion.prompt}
-            </span>
+            <span className="mt-1 line-clamp-2 text-xs text-slate-500">{suggestion.prompt}</span>
           </button>
         ))}
       </div>
     </div>
-  )
+  );
 }
 
 function TypingDots() {
@@ -269,7 +260,7 @@ function TypingDots() {
       <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]" />
       <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" />
     </span>
-  )
+  );
 }
 
-export default Chat
+export default Chat;

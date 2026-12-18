@@ -1,4 +1,4 @@
-import { cn } from '../utils/cn'
+import { cn } from '../utils/cn';
 
 export function Stat({ label, value, icon, trend, trendDirection = 'up' }) {
   return (
@@ -8,10 +8,12 @@ export function Stat({ label, value, icon, trend, trendDirection = 'up' }) {
           <p className="text-sm text-slate-600">{label}</p>
           <p className="mt-2 text-3xl font-bold text-slate-900">{value}</p>
           {trend && (
-            <p className={cn(
-              'mt-2 text-sm font-medium',
-              trendDirection === 'up' ? 'text-green-600' : 'text-red-600'
-            )}>
+            <p
+              className={cn(
+                'mt-2 text-sm font-medium',
+                trendDirection === 'up' ? 'text-green-600' : 'text-red-600',
+              )}
+            >
               {trendDirection === 'up' ? '↑' : '↓'} {trend}
             </p>
           )}
@@ -19,5 +21,5 @@ export function Stat({ label, value, icon, trend, trendDirection = 'up' }) {
         {icon && <span className="text-3xl">{icon}</span>}
       </div>
     </div>
-  )
+  );
 }

@@ -1,34 +1,34 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/PageHeader'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/Card'
-import { Button } from '../components/Button'
-import { Badge } from '../components/Badge'
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/AppShell';
+import { PageHeader } from '../components/PageHeader';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/Card';
+import { Button } from '../components/Button';
+import { Badge } from '../components/Badge';
 import {
   getAllSymptoms,
   getHealthCheck,
   getHealthHistory,
   getRecommendationBySymptom,
   getTest,
-} from '../utils/api'
-import { getCurrentUser } from '../utils/storage'
+} from '../utils/api';
+import { getCurrentUser } from '../utils/storage';
 
 function Dashboard() {
-  const navigate = useNavigate()
-  const user = useMemo(() => getCurrentUser() || {}, [])
+  const navigate = useNavigate();
+  const user = useMemo(() => getCurrentUser() || {}, []);
 
-  const [history, setHistory] = useState([])
-  const [symptomDoshaMap, setSymptomDoshaMap] = useState({})
+  const [history, setHistory] = useState([]);
+  const [symptomDoshaMap, setSymptomDoshaMap] = useState({});
   const [apiData, setApiData] = useState({
     healthCheck: null,
     test: null,
     error: '',
-  })
-  const [isLoading, setIsLoading] = useState(true)
+  });
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    let active = true
+    let active = true;
     const loadDashboard = async () => {
       try {
         const [healthRes, testRes, historyRes, symptomsRes] = await Promise.allSettled([
@@ -36,9 +36,9 @@ function Dashboard() {
           getTest(),
           getHealthHistory(),
           getAllSymptoms(),
-        ])
+        ]);
 
-        if (!active) return
+        if (!active) return;
 
         setApiData({
           healthCheck: healthRes.status === 'fulfilled' ? healthRes.value : null,
@@ -47,67 +47,67 @@ function Dashboard() {
             healthRes.status === 'rejected'
               ? healthRes.reason?.message || 'Backend unreachable'
               : '',
-        })
+        });
 
         if (historyRes.status === 'fulfilled') {
-          setHistory(Array.isArray(historyRes.value?.data?.history) ? historyRes.value.data.history : [])
+          setHistory(
+            Array.isArray(historyRes.value?.data?.history) ? historyRes.value.data.history : [],
+          );
         }
 
         if (symptomsRes.status === 'fulfilled') {
-          const map = {}
+          const map = {};
           for (const item of symptomsRes.value?.data?.symptoms || []) {
-            map[item.symptom.toLowerCase()] = item.dosha
+            map[item.symptom.toLowerCase()] = item.dosha;
           }
-          setSymptomDoshaMap(map)
+          setSymptomDoshaMap(map);
         }
       } finally {
-        if (active) setIsLoading(false)
+        if (active) setIsLoading(false);
       }
-    }
+    };
 
-    loadDashboard()
+    loadDashboard();
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
   const stats = useMemo(() => {
-    const total = history.length
-    const unique = new Set(history.map((item) => (item.symptom || '').toLowerCase())).size
+    const total = history.length;
+    const unique = new Set(history.map((item) => (item.symptom || '').toLowerCase())).size;
     const avgSeverity =
       total > 0
-        ? (
-            history.reduce((sum, item) => sum + (item.severityScore || 1), 0) / total
-          ).toFixed(1)
-        : '0.0'
-    return { total, unique, avgSeverity }
-  }, [history])
+        ? (history.reduce((sum, item) => sum + (item.severityScore || 1), 0) / total).toFixed(1)
+        : '0.0';
+    return { total, unique, avgSeverity };
+  }, [history]);
 
   const doshaCounts = useMemo(() => {
-    const counts = { Vata: 0, Pitta: 0, Kapha: 0 }
+    const counts = { Vata: 0, Pitta: 0, Kapha: 0 };
     for (const item of history) {
-      const dosha = symptomDoshaMap[(item.symptom || '').toLowerCase()]
+      const dosha = symptomDoshaMap[(item.symptom || '').toLowerCase()];
       if (dosha && counts[dosha] !== undefined) {
-        counts[dosha] += 1
+        counts[dosha] += 1;
       }
     }
-    const maxCount = Math.max(1, counts.Vata, counts.Pitta, counts.Kapha)
+    const maxCount = Math.max(1, counts.Vata, counts.Pitta, counts.Kapha);
     return {
       Vata: Math.round((counts.Vata / maxCount) * 100),
       Pitta: Math.round((counts.Pitta / maxCount) * 100),
       Kapha: Math.round((counts.Kapha / maxCount) * 100),
       hasData: counts.Vata + counts.Pitta + counts.Kapha > 0,
-    }
-  }, [history, symptomDoshaMap])
+    };
+  }, [history, symptomDoshaMap]);
 
   const handleViewAssessment = async (symptom) => {
     try {
-      const res = await getRecommendationBySymptom(symptom)
-      navigate('/result', { state: { assessment: res?.data?.recommendations } })
+      const res = await getRecommendationBySymptom(symptom);
+      navigate('/result', { state: { assessment: res?.data?.recommendations } });
     } catch {
-      navigate('/result')
+      navigate('/result');
     }
-  }
+  };
 
   return (
     <AppShell>
@@ -149,9 +149,7 @@ function Dashboard() {
               {apiData.test ? (
                 <div className="flex items-center gap-2">
                   <Badge variant="primary">Active</Badge>
-                  <span className="text-sm text-slate-600">
-                    {apiData.test.data?.message}
-                  </span>
+                  <span className="text-sm text-slate-600">{apiData.test.data?.message}</span>
                 </div>
               ) : (
                 <span className="text-sm text-slate-500">
@@ -315,10 +313,7 @@ function Dashboard() {
                   </thead>
                   <tbody>
                     {history.slice(0, 5).map((item) => (
-                      <tr
-                        key={item._id}
-                        className="border-b border-slate-100 hover:bg-slate-50"
-                      >
+                      <tr key={item._id} className="border-b border-slate-100 hover:bg-slate-50">
                         <td className="px-4 py-3 text-sm text-slate-600">
                           {new Date(item.date).toLocaleDateString()}
                         </td>
@@ -360,7 +355,7 @@ function Dashboard() {
         </Card>
       </div>
     </AppShell>
-  )
+  );
 }
 
-export default Dashboard
+export default Dashboard;

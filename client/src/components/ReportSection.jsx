@@ -1,5 +1,5 @@
 function ReportSection({ history, patterns }) {
-  const allSymptoms = history.map((entry) => entry.symptom)
+  const allSymptoms = history.map((entry) => entry.symptom);
 
   return (
     <div className="rounded-2xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200">
@@ -14,7 +14,7 @@ function ReportSection({ history, patterns }) {
           {allSymptoms.length === 0 ? (
             <p className="mt-2 text-sm text-slate-700">No symptoms recorded.</p>
           ) : (
-            <p className="mt-2 text-sm text-slate-700">{allSymptoms.join(", ")}</p>
+            <p className="mt-2 text-sm text-slate-700">{allSymptoms.join(', ')}</p>
           )}
         </div>
 
@@ -32,7 +32,7 @@ function ReportSection({ history, patterns }) {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
-export default ReportSection
+export default ReportSection;

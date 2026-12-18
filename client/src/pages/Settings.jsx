@@ -1,40 +1,40 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/PageHeader'
-import { getHealthCheck } from '../utils/api'
-import { clearAuthSession, getCurrentUser } from '../utils/storage'
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/AppShell';
+import { PageHeader } from '../components/PageHeader';
+import { getHealthCheck } from '../utils/api';
+import { clearAuthSession, getCurrentUser } from '../utils/storage';
 
 function Settings() {
-  const navigate = useNavigate()
-  const [user] = useState(() => getCurrentUser() || {})
-  const [backendStatus, setBackendStatus] = useState('Checking...')
+  const navigate = useNavigate();
+  const [user] = useState(() => getCurrentUser() || {});
+  const [backendStatus, setBackendStatus] = useState('Checking...');
 
   useEffect(() => {
-    let active = true
+    let active = true;
     getHealthCheck()
       .then((res) => {
         if (active) {
-          setBackendStatus(res?.data?.message || 'Connected')
+          setBackendStatus(res?.data?.message || 'Connected');
         }
       })
       .catch(() => {
         if (active) {
-          setBackendStatus('Unavailable')
+          setBackendStatus('Unavailable');
         }
-      })
+      });
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
   const handleLogout = () => {
-    clearAuthSession()
-    navigate('/login')
-  }
+    clearAuthSession();
+    navigate('/login');
+  };
 
-  const displayName = user.name || user.email || 'User'
-  const avatarLetter = displayName.slice(0, 1).toUpperCase() || 'U'
+  const displayName = user.name || user.email || 'User';
+  const avatarLetter = displayName.slice(0, 1).toUpperCase() || 'U';
 
   return (
     <AppShell>
@@ -53,17 +53,12 @@ function Settings() {
               <p className="truncate text-sm font-medium text-slate-900">
                 {user.name || 'TriDosha Member'}
               </p>
-              <p className="truncate text-xs text-slate-500">
-                {user.email || 'Not signed in'}
-              </p>
+              <p className="truncate text-xs text-slate-500">{user.email || 'Not signed in'}</p>
             </div>
           </div>
         </Panel>
 
-        <Panel
-          title="Backend Connection"
-          description="Status of the TriDosha AI API server."
-        >
+        <Panel title="Backend Connection" description="Status of the TriDosha AI API server.">
           <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
             <div>
               <p className="text-sm font-medium text-slate-900">API Server</p>
@@ -90,11 +85,7 @@ function Settings() {
           </div>
         </Panel>
 
-        <Panel
-          title="Session"
-          description="Sign out of this device."
-          tone="danger"
-        >
+        <Panel title="Session" description="Sign out of this device." tone="danger">
           <button
             type="button"
             onClick={handleLogout}
@@ -119,7 +110,7 @@ function Settings() {
         </Panel>
       </section>
     </AppShell>
-  )
+  );
 }
 
 function Panel({ title, description, children, tone = 'default' }) {
@@ -127,22 +118,16 @@ function Panel({ title, description, children, tone = 'default' }) {
     <div
       className={
         'rounded-2xl border bg-white/85 p-6 shadow-sm ring-1 ring-black/[0.02] backdrop-blur-sm ' +
-        (tone === 'danger'
-          ? 'border-red-100'
-          : 'border-emerald-100/70')
+        (tone === 'danger' ? 'border-red-100' : 'border-emerald-100/70')
       }
     >
       <div className="mb-4">
-        <h2 className="text-sm font-semibold tracking-tight text-slate-900">
-          {title}
-        </h2>
-        {description ? (
-          <p className="mt-0.5 text-xs text-slate-500">{description}</p>
-        ) : null}
+        <h2 className="text-sm font-semibold tracking-tight text-slate-900">{title}</h2>
+        {description ? <p className="mt-0.5 text-xs text-slate-500">{description}</p> : null}
       </div>
       {children}
     </div>
-  )
+  );
 }
 
-export default Settings
+export default Settings;

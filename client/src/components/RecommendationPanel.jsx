@@ -7,7 +7,7 @@ function RecommendationPanel({ selectedSymptom, recommendation }) {
           Your personalized preventive guidance appears here after symptom analysis.
         </p>
       </div>
-    )
+    );
   }
 
   if (!recommendation) {
@@ -21,7 +21,7 @@ function RecommendationPanel({ selectedSymptom, recommendation }) {
           Try one of the known symptoms: cold, fever, fatigue, headache.
         </p>
       </div>
-    )
+    );
   }
 
   return (
@@ -37,7 +37,7 @@ function RecommendationPanel({ selectedSymptom, recommendation }) {
         <ListBlock title="Precautions" items={recommendation.precautions} />
       </div>
     </div>
-  )
+  );
 }
 
 function ListBlock({ title, items }) {
@@ -53,7 +53,7 @@ function ListBlock({ title, items }) {
         ))}
       </ul>
     </div>
-  )
+  );
 }
 
-export default RecommendationPanel
+export default RecommendationPanel;

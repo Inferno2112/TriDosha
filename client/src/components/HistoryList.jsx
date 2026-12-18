@@ -23,7 +23,7 @@ function HistoryList({ history }) {
         </ul>
       )}
     </div>
-  )
+  );
 }
 
-export default HistoryList
+export default HistoryList;

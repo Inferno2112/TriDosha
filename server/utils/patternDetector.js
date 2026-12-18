@@ -1,4 +1,4 @@
-const HealthLog = require("../models/HealthLog");
+const HealthLog = require('../models/HealthLog');
 
 const average = (list) => {
   if (!list.length) return 0;
@@ -7,7 +7,7 @@ const average = (list) => {
 
 const detectRepeatedPattern = async (userId, symptom) => {
   if (!userId || !symptom) {
-    throw new Error("userId and symptom are required for pattern detection");
+    throw new Error('userId and symptom are required for pattern detection');
   }
 
   const thirtyDaysAgo = new Date();
@@ -16,18 +16,18 @@ const detectRepeatedPattern = async (userId, symptom) => {
   const normalizedSymptom = symptom.trim().toLowerCase();
   const recentHistory = await HealthLog.find({
     userId,
-    date: { $gte: thirtyDaysAgo }
-  }).select("symptom severityScore date");
+    date: { $gte: thirtyDaysAgo },
+  }).select('symptom severityScore date');
 
   const sameSymptomCount = recentHistory.reduce((acc, log) => {
-    if ((log.symptom || "").toLowerCase() === normalizedSymptom) {
+    if ((log.symptom || '').toLowerCase() === normalizedSymptom) {
       return acc + 1;
     }
     return acc;
   }, 0);
 
   const symptomLogs = recentHistory
-    .filter((log) => (log.symptom || "").toLowerCase() === normalizedSymptom)
+    .filter((log) => (log.symptom || '').toLowerCase() === normalizedSymptom)
     .sort((a, b) => new Date(a.date) - new Date(b.date));
 
   const now = new Date();
@@ -45,9 +45,10 @@ const detectRepeatedPattern = async (userId, symptom) => {
   const recentAvgSeverity = average(recentWindow.map((log) => log.severityScore || 1));
   const previousAvgSeverity = average(previousWindow.map((log) => log.severityScore || 1));
   const severityIncreasing = recentAvgSeverity > previousAvgSeverity && recentWindow.length >= 1;
-  const frequencyIncreasing = recentWindow.length > previousWindow.length && previousWindow.length >= 1;
+  const frequencyIncreasing =
+    recentWindow.length > previousWindow.length && previousWindow.length >= 1;
 
-  let patternAlert = "";
+  let patternAlert = '';
   let doctorConsultationSuggested = false;
   if (sameSymptomCount >= 3) {
     patternAlert = `Frequent ${normalizedSymptom} detected - possible low immunity. Reported ${sameSymptomCount} times in last 30 days.`;
@@ -63,7 +64,7 @@ const detectRepeatedPattern = async (userId, symptom) => {
     historyCount: sameSymptomCount,
     totalRecentLogs: recentHistory.length,
     severityIncreasing,
-    doctorConsultationSuggested
+    doctorConsultationSuggested,
   };
 };
 

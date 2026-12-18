@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/PageHeader'
-import { Alert } from '../components/Alert'
-import { Badge } from '../components/Badge'
-import { getAllSymptoms, submitSymptom } from '../utils/api'
-import { getCurrentUser, saveLatestResult } from '../utils/storage'
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/AppShell';
+import { PageHeader } from '../components/PageHeader';
+import { Alert } from '../components/Alert';
+import { Badge } from '../components/Badge';
+import { getAllSymptoms, submitSymptom } from '../utils/api';
+import { getCurrentUser, saveLatestResult } from '../utils/storage';
 
 const POPULAR_SYMPTOMS = [
   'cold',
@@ -16,14 +16,14 @@ const POPULAR_SYMPTOMS = [
   'sinus congestion',
   'acne',
   'dry skin',
-]
+];
 
 function Assessment() {
-  const navigate = useNavigate()
-  const user = useMemo(() => getCurrentUser(), [])
-  const userKey = user?.id || user?.email || 'default'
+  const navigate = useNavigate();
+  const user = useMemo(() => getCurrentUser(), []);
+  const userKey = user?.id || user?.email || 'default';
 
-  const [symptoms, setSymptoms] = useState([])
+  const [symptoms, setSymptoms] = useState([]);
   const [form, setForm] = useState({
     symptom: '',
     wake_up_time: '07:00',
@@ -31,60 +31,60 @@ function Assessment() {
     age_group: 'adult',
     lifestyle: 'working',
     activity_level: 'medium',
-  })
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState('')
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true
+    let active = true;
     getAllSymptoms()
       .then((res) => {
         if (active && Array.isArray(res?.data?.symptoms)) {
-          setSymptoms(res.data.symptoms)
+          setSymptoms(res.data.symptoms);
         }
       })
       .catch(() => {
         // Autocomplete is optional; form still submits freely.
-      })
+      });
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
   const quickPicks = useMemo(() => {
-    if (symptoms.length === 0) return POPULAR_SYMPTOMS
-    return symptoms.slice(0, 10).map((item) => item.symptom)
-  }, [symptoms])
+    if (symptoms.length === 0) return POPULAR_SYMPTOMS;
+    return symptoms.slice(0, 10).map((item) => item.symptom);
+  }, [symptoms]);
 
   const handleChange = (event) => {
-    const { name, value } = event.target
-    setForm((prev) => ({ ...prev, [name]: value }))
-  }
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
 
   const handleSubmit = async (event) => {
-    event.preventDefault()
-    const trimmedSymptom = form.symptom.trim()
+    event.preventDefault();
+    const trimmedSymptom = form.symptom.trim();
     if (!trimmedSymptom) {
-      setError('Please enter a symptom to analyze.')
-      return
+      setError('Please enter a symptom to analyze.');
+      return;
     }
 
-    setError('')
-    setIsSubmitting(true)
+    setError('');
+    setIsSubmitting(true);
     try {
       const response = await submitSymptom({
         ...form,
         symptom: trimmedSymptom,
-      })
-      const assessment = response?.data
-      saveLatestResult(userKey, assessment)
-      navigate('/result', { state: { assessment } })
+      });
+      const assessment = response?.data;
+      saveLatestResult(userKey, assessment);
+      navigate('/result', { state: { assessment } });
     } catch (err) {
-      setError(err.message || 'Failed to analyze symptom. Please try again.')
+      setError(err.message || 'Failed to analyze symptom. Please try again.');
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
   return (
     <AppShell>
@@ -110,10 +110,7 @@ function Assessment() {
         >
           <div>
             <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="symptom-input"
-                className="block text-sm font-semibold text-slate-900"
-              >
+              <label htmlFor="symptom-input" className="block text-sm font-semibold text-slate-900">
                 Symptom
               </label>
               {symptoms.length > 0 ? (
@@ -158,10 +155,7 @@ function Assessment() {
 
           <div className="grid gap-5 md:grid-cols-2">
             <div>
-              <label
-                htmlFor="wake-up-time"
-                className="block text-sm font-semibold text-slate-900"
-              >
+              <label htmlFor="wake-up-time" className="block text-sm font-semibold text-slate-900">
                 Wake-up Time
               </label>
               <input
@@ -176,10 +170,7 @@ function Assessment() {
             </div>
 
             <div>
-              <label
-                htmlFor="sleep-time"
-                className="block text-sm font-semibold text-slate-900"
-              >
+              <label htmlFor="sleep-time" className="block text-sm font-semibold text-slate-900">
                 Sleep Time
               </label>
               <input
@@ -196,10 +187,7 @@ function Assessment() {
 
           <div className="grid gap-5 md:grid-cols-3">
             <div>
-              <label
-                htmlFor="age-group"
-                className="block text-sm font-semibold text-slate-900"
-              >
+              <label htmlFor="age-group" className="block text-sm font-semibold text-slate-900">
                 Age Group
               </label>
               <select
@@ -216,10 +204,7 @@ function Assessment() {
             </div>
 
             <div>
-              <label
-                htmlFor="lifestyle"
-                className="block text-sm font-semibold text-slate-900"
-              >
+              <label htmlFor="lifestyle" className="block text-sm font-semibold text-slate-900">
                 Lifestyle
               </label>
               <select
@@ -271,7 +256,7 @@ function Assessment() {
         </form>
       </section>
     </AppShell>
-  )
+  );
 }
 
-export default Assessment
+export default Assessment;

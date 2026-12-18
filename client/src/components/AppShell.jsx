@@ -1,4 +1,4 @@
-import { Sidebar } from './Sidebar'
+import { Sidebar } from './Sidebar';
 
 export function AppShell({ children, contentClassName = '' }) {
   return (
@@ -8,5 +8,5 @@ export function AppShell({ children, contentClassName = '' }) {
         <div className={contentClassName || 'flex-1'}>{children}</div>
       </main>
     </div>
-  )
+  );
 }

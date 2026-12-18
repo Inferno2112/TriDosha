@@ -1,15 +1,15 @@
-import { motion } from "framer-motion"
+import { motion } from 'framer-motion';
 
-function Logo({ className = "" }) {
+function Logo({ className = '' }) {
   return (
     <motion.div
       whileHover={{ scale: 1.05 }}
-      transition={{ type: "spring", stiffness: 260, damping: 16 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 16 }}
       className={`group inline-flex items-center gap-3 ${className}`}
     >
       <motion.svg
         whileHover={{ rotate: 6 }}
-        transition={{ type: "spring", stiffness: 180, damping: 14 }}
+        transition={{ type: 'spring', stiffness: 180, damping: 14 }}
         viewBox="0 0 64 64"
         className="h-9 w-9 drop-shadow-[0_8px_16px_rgba(34,197,94,0.35)]"
         aria-hidden="true"
@@ -41,7 +41,7 @@ function Logo({ className = "" }) {
         </p>
       </div>
     </motion.div>
-  )
+  );
 }
 
-export default Logo
+export default Logo;

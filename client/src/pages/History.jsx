@@ -1,58 +1,58 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/PageHeader'
-import { Alert } from '../components/Alert'
-import { Badge } from '../components/Badge'
-import { getHealthHistory, getRecommendationBySymptom } from '../utils/api'
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/AppShell';
+import { PageHeader } from '../components/PageHeader';
+import { Alert } from '../components/Alert';
+import { Badge } from '../components/Badge';
+import { getHealthHistory, getRecommendationBySymptom } from '../utils/api';
 
 function getSeverityBadge(score) {
-  if (score >= 4) return { label: `Severity ${score}/5`, variant: 'danger' }
-  if (score === 3) return { label: `Severity ${score}/5`, variant: 'warning' }
-  return { label: `Severity ${score || 1}/5`, variant: 'success' }
+  if (score >= 4) return { label: `Severity ${score}/5`, variant: 'danger' };
+  if (score === 3) return { label: `Severity ${score}/5`, variant: 'warning' };
+  return { label: `Severity ${score || 1}/5`, variant: 'success' };
 }
 
 function History() {
-  const navigate = useNavigate()
-  const [history, setHistory] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [loadingSymptomId, setLoadingSymptomId] = useState('')
+  const navigate = useNavigate();
+  const [history, setHistory] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [loadingSymptomId, setLoadingSymptomId] = useState('');
 
   useEffect(() => {
-    let active = true
+    let active = true;
     getHealthHistory()
       .then((res) => {
         if (active) {
-          setHistory(Array.isArray(res?.data?.history) ? res.data.history : [])
+          setHistory(Array.isArray(res?.data?.history) ? res.data.history : []);
         }
       })
       .catch((err) => {
         if (active) {
-          setError(err.message || 'Failed to load health history.')
+          setError(err.message || 'Failed to load health history.');
         }
       })
       .finally(() => {
-        if (active) setIsLoading(false)
-      })
+        if (active) setIsLoading(false);
+      });
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
   const handleViewGuidance = async (entry) => {
-    setLoadingSymptomId(entry._id)
+    setLoadingSymptomId(entry._id);
     try {
-      const res = await getRecommendationBySymptom(entry.symptom)
+      const res = await getRecommendationBySymptom(entry.symptom);
       navigate('/result', {
         state: { assessment: res?.data?.recommendations },
-      })
+      });
     } catch (err) {
-      setError(err.message || 'Unable to load guidance for this symptom.')
+      setError(err.message || 'Unable to load guidance for this symptom.');
     } finally {
-      setLoadingSymptomId('')
+      setLoadingSymptomId('');
     }
-  }
+  };
 
   return (
     <AppShell>
@@ -92,8 +92,8 @@ function History() {
             </div>
             <h2 className="mt-5 text-lg font-semibold text-slate-900">No history yet</h2>
             <p className="mt-1 max-w-md text-sm text-slate-500">
-              Complete a symptom assessment and your logged entries will appear here for
-              long-term pattern tracking.
+              Complete a symptom assessment and your logged entries will appear here for long-term
+              pattern tracking.
             </p>
             <button
               type="button"
@@ -121,7 +121,7 @@ function History() {
 
             <div className="space-y-3">
               {history.map((item) => {
-                const severity = getSeverityBadge(item.severityScore)
+                const severity = getSeverityBadge(item.severityScore);
                 return (
                   <div
                     key={item._id}
@@ -135,8 +135,8 @@ function History() {
                         <Badge variant={severity.variant}>{severity.label}</Badge>
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
-                        {new Date(item.date).toLocaleString()} • Age: {item.ageGroup} •
-                        Lifestyle: {item.lifestyle} • Activity: {item.activityLevel}
+                        {new Date(item.date).toLocaleString()} • Age: {item.ageGroup} • Lifestyle:{' '}
+                        {item.lifestyle} • Activity: {item.activityLevel}
                       </p>
                     </div>
                     <button
@@ -148,14 +148,14 @@ function History() {
                       {loadingSymptomId === item._id ? 'Loading...' : 'View Guidance'}
                     </button>
                   </div>
-                )
+                );
               })}
             </div>
           </div>
         )}
       </section>
     </AppShell>
-  )
+  );
 }
 
-export default History
+export default History;

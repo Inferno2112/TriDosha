@@ -1,18 +1,18 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState } from 'react';
 
 function SymptomForm({ symptomOptions, onAnalyze }) {
-  const [symptom, setSymptom] = useState("")
+  const [symptom, setSymptom] = useState('');
   const normalizedOptions = useMemo(
     () => symptomOptions.map((item) => item.toLowerCase()),
-    [symptomOptions]
-  )
+    [symptomOptions],
+  );
 
   const handleSubmit = (event) => {
-    event.preventDefault()
-    if (!symptom.trim()) return
-    onAnalyze(symptom.trim())
-    setSymptom("")
-  }
+    event.preventDefault();
+    if (!symptom.trim()) return;
+    onAnalyze(symptom.trim());
+    setSymptom('');
+  };
 
   return (
     <div className="rounded-2xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200">
@@ -43,7 +43,7 @@ function SymptomForm({ symptomOptions, onAnalyze }) {
         </button>
       </form>
     </div>
-  )
+  );
 }
 
-export default SymptomForm
+export default SymptomForm;

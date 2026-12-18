@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { PageHeader } from '../components/PageHeader'
-import { Alert } from '../components/Alert'
-import { Badge } from '../components/Badge'
-import { getRecommendationBySymptom } from '../utils/api'
-import { getCurrentUser, getLatestResult, saveLatestResult } from '../utils/storage'
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AppShell } from '../components/AppShell';
+import { PageHeader } from '../components/PageHeader';
+import { Alert } from '../components/Alert';
+import { Badge } from '../components/Badge';
+import { getRecommendationBySymptom } from '../utils/api';
+import { getCurrentUser, getLatestResult, saveLatestResult } from '../utils/storage';
 
 const DOSHAS = [
   {
@@ -13,30 +13,31 @@ const DOSHAS = [
     glyph: '◐',
     accent: 'bg-sky-500',
     bar: 'bg-sky-500',
-    description:
-      'Air & ether. Governs movement, breath, and nervous system activity.',
+    description: 'Air & ether. Governs movement, breath, and nervous system activity.',
   },
   {
     name: 'Pitta',
     glyph: '◉',
     accent: 'bg-amber-500',
     bar: 'bg-amber-500',
-    description:
-      'Fire & water. Governs digestion, metabolism, and transformation.',
+    description: 'Fire & water. Governs digestion, metabolism, and transformation.',
   },
   {
     name: 'Kapha',
     glyph: '◎',
     accent: 'bg-emerald-600',
     bar: 'bg-emerald-600',
-    description:
-      'Earth & water. Governs structure, stability, and immunity.',
+    description: 'Earth & water. Governs structure, stability, and immunity.',
   },
-]
+];
 
 function normalizeAssessment(raw) {
-  if (!raw) return null
-  if (raw.recommendations && typeof raw.recommendations === 'object' && !Array.isArray(raw.recommendations)) {
+  if (!raw) return null;
+  if (
+    raw.recommendations &&
+    typeof raw.recommendations === 'object' &&
+    !Array.isArray(raw.recommendations)
+  ) {
     return {
       matchedSymptom: raw.matchedSymptom || '',
       dosha: raw.dosha || 'general',
@@ -51,7 +52,7 @@ function normalizeAssessment(raw) {
       historyCount: raw.historyCount ?? null,
       personalization: raw.personalization || {},
       fallbackMessage: raw.fallbackMessage || '',
-    }
+    };
   }
 
   // Shape from GET /api/recommendations/:symptom
@@ -69,44 +70,44 @@ function normalizeAssessment(raw) {
     historyCount: null,
     personalization: raw.personalization || {},
     fallbackMessage: raw.fallbackMessage || '',
-  }
+  };
 }
 
 function Result() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const user = useMemo(() => getCurrentUser(), [])
-  const userKey = user?.id || user?.email || 'default'
+  const navigate = useNavigate();
+  const location = useLocation();
+  const user = useMemo(() => getCurrentUser(), []);
+  const userKey = user?.id || user?.email || 'default';
 
   const [assessment, setAssessment] = useState(() => {
-    const fromState = location.state?.assessment
-    if (fromState) return normalizeAssessment(fromState)
-    return normalizeAssessment(getLatestResult(userKey))
-  })
-  const [lookupTerm, setLookupTerm] = useState('')
-  const [isLookingUp, setIsLookingUp] = useState(false)
-  const [lookupError, setLookupError] = useState('')
+    const fromState = location.state?.assessment;
+    if (fromState) return normalizeAssessment(fromState);
+    return normalizeAssessment(getLatestResult(userKey));
+  });
+  const [lookupTerm, setLookupTerm] = useState('');
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [lookupError, setLookupError] = useState('');
 
   const handleLookup = async (event) => {
-    event.preventDefault()
-    const trimmed = lookupTerm.trim()
-    if (!trimmed) return
+    event.preventDefault();
+    const trimmed = lookupTerm.trim();
+    if (!trimmed) return;
 
-    setLookupError('')
-    setIsLookingUp(true)
+    setLookupError('');
+    setIsLookingUp(true);
     try {
-      const res = await getRecommendationBySymptom(trimmed)
-      const normalized = normalizeAssessment(res?.data?.recommendations)
-      setAssessment(normalized)
-      saveLatestResult(userKey, normalized)
+      const res = await getRecommendationBySymptom(trimmed);
+      const normalized = normalizeAssessment(res?.data?.recommendations);
+      setAssessment(normalized);
+      saveLatestResult(userKey, normalized);
     } catch (err) {
-      setLookupError(err.message || 'Could not fetch symptom recommendations.')
+      setLookupError(err.message || 'Could not fetch symptom recommendations.');
     } finally {
-      setIsLookingUp(false)
+      setIsLookingUp(false);
     }
-  }
+  };
 
-  const activeDosha = (assessment?.dosha || '').toLowerCase()
+  const activeDosha = (assessment?.dosha || '').toLowerCase();
 
   return (
     <AppShell>
@@ -162,16 +163,12 @@ function Result() {
         ) : null}
 
         {assessment?.fallbackMessage ? (
-          <Alert
-            variant="info"
-            title="General Guidance"
-            description={assessment.fallbackMessage}
-          />
+          <Alert variant="info" title="General Guidance" description={assessment.fallbackMessage} />
         ) : null}
 
         <div className="grid gap-6 md:grid-cols-3">
           {DOSHAS.map((dosha) => {
-            const isActive = activeDosha === dosha.name.toLowerCase()
+            const isActive = activeDosha === dosha.name.toLowerCase();
             return (
               <article
                 key={dosha.name}
@@ -195,19 +192,13 @@ function Result() {
                       (isActive ? 'text-emerald-700' : 'text-slate-400')
                     }
                   >
-                    {assessment
-                      ? isActive
-                        ? 'Primary Focus'
-                        : 'Secondary'
-                      : 'Unmeasured'}
+                    {assessment ? (isActive ? 'Primary Focus' : 'Secondary') : 'Unmeasured'}
                   </span>
                 </div>
                 <h3 className="mt-4 text-base font-semibold tracking-tight text-slate-900">
                   {dosha.name}
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-500">
-                  {dosha.description}
-                </p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-500">{dosha.description}</p>
                 <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     className={`h-full rounded-full transition-all ${dosha.bar} ${
@@ -223,7 +214,7 @@ function Result() {
                     : 'Complete an assessment to see your balance.'}
                 </p>
               </article>
-            )
+            );
           })}
         </div>
 
@@ -231,8 +222,8 @@ function Result() {
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-emerald-200 bg-white/70 px-6 py-12 text-center">
             <h2 className="text-lg font-semibold text-slate-900">No assessment yet</h2>
             <p className="mt-1 max-w-md text-sm text-slate-500">
-              Complete a symptom & routine assessment to view your dosha focus, remedies,
-              dietary guidance, and personalized daily timeline.
+              Complete a symptom & routine assessment to view your dosha focus, remedies, dietary
+              guidance, and personalized daily timeline.
             </p>
             <button
               type="button"
@@ -252,9 +243,7 @@ function Result() {
                 </span>
                 <Badge variant="success">Dosha: {assessment.dosha}</Badge>
                 {typeof assessment.historyCount === 'number' ? (
-                  <Badge variant="primary">
-                    30-day occurrences: {assessment.historyCount}
-                  </Badge>
+                  <Badge variant="primary">30-day occurrences: {assessment.historyCount}</Badge>
                 ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -354,9 +343,7 @@ function Result() {
 
             {assessment.routine.length > 0 ? (
               <div className="rounded-2xl border border-emerald-100/70 bg-white/90 p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900">
-                  Personalized Daily Routine
-                </h2>
+                <h2 className="text-lg font-semibold text-slate-900">Personalized Daily Routine</h2>
                 <p className="mt-1 text-xs text-slate-500">
                   Generated from your wake-up time, sleep schedule, and profile.
                 </p>
@@ -382,7 +369,7 @@ function Result() {
         )}
       </section>
     </AppShell>
-  )
+  );
 }
 
-export default Result
+export default Result;

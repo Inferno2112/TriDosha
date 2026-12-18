@@ -67,31 +67,31 @@ npm run dev
 
 ### Server (`server/.env`)
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `PORT` | No | `5001` | Port for the Express API server |
-| `MONGO_URI` | Yes | — | MongoDB connection URI (e.g. `mongodb://127.0.0.1:27017/TriDoshaAI`) |
-| `JWT_SECRET` | Yes | — | Secret used to sign and verify JWT authentication tokens |
-| `CORS_ORIGINS` | Yes | — | Comma-separated list of allowed frontend origins (e.g. `http://localhost:5173,http://127.0.0.1:5173`) |
+| Variable       | Required | Default | Description                                                                                           |
+| -------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `PORT`         | No       | `5001`  | Port for the Express API server                                                                       |
+| `MONGO_URI`    | Yes      | —       | MongoDB connection URI (e.g. `mongodb://127.0.0.1:27017/TriDoshaAI`)                                  |
+| `JWT_SECRET`   | Yes      | —       | Secret used to sign and verify JWT authentication tokens                                              |
+| `CORS_ORIGINS` | Yes      | —       | Comma-separated list of allowed frontend origins (e.g. `http://localhost:5173,http://127.0.0.1:5173`) |
 
 ### Client (`client/.env`)
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | No | `http://localhost:5001/api` | Base URL for the Express backend API |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | For `/chat` | — | Server-side Gemini API key read by `client/vite.config.js` for `client/api/chat.js` (never prefix with `VITE_`) |
-| `SUPERMEMORY_API_KEY` | No | — | Optional Supermemory API key for chat memory recall |
+| Variable                       | Required    | Default                     | Description                                                                                                     |
+| ------------------------------ | ----------- | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`            | No          | `http://localhost:5001/api` | Base URL for the Express backend API                                                                            |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | For `/chat` | —                           | Server-side Gemini API key read by `client/vite.config.js` for `client/api/chat.js` (never prefix with `VITE_`) |
+| `SUPERMEMORY_API_KEY`          | No          | —                           | Optional Supermemory API key for chat memory recall                                                             |
 
 ## Scripts
 
 Run all commands from the repository root:
 
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Starts both `server` and `client` concurrently |
+| Script          | Description                                    |
+| --------------- | ---------------------------------------------- |
+| `npm run dev`   | Starts both `server` and `client` concurrently |
 | `npm run build` | Builds the production Vite bundle in `client/` |
-| `npm run lint` | Runs ESLint across `client` and `server` |
-| `npm test` | Runs workspace test suites |
+| `npm run lint`  | Runs ESLint across `client` and `server`       |
+| `npm test`      | Runs workspace test suites                     |
 
 ## Medical Disclaimer
 
