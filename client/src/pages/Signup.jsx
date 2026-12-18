@@ -69,9 +69,9 @@ function Signup() {
             value={formData.password}
             onChange={handleChange}
             type="password"
-            placeholder="Password (min 6 characters)"
+            placeholder="Password (min 8 characters)"
             required
-            minLength={6}
+            minLength={8}
             className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           />
           <button

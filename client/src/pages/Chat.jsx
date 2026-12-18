@@ -5,20 +5,9 @@ import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import ChatMarkdown from '../components/ChatMarkdown';
+import { API_BASE_URL } from '../utils/api';
+import { getAuthToken } from '../utils/storage';
 import { cn } from '../utils/cn';
-
-function getCurrentUserId() {
-  try {
-    const raw = localStorage.getItem('user');
-    if (!raw) return 'anonymous';
-    const parsed = JSON.parse(raw);
-    return typeof parsed?.email === 'string' && parsed.email.length > 0
-      ? parsed.email
-      : 'anonymous';
-  } catch {
-    return 'anonymous';
-  }
-}
 
 const SUGGESTIONS = [
   {
@@ -40,16 +29,20 @@ const SUGGESTIONS = [
 ];
 
 function Chat() {
-  const userId = useMemo(() => getCurrentUserId(), []);
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
-        api: '/api/chat',
+        api: `${API_BASE_URL}/chat`,
+        credentials: 'include',
+        headers: () => {
+          const token = getAuthToken();
+          return token ? { Authorization: `Bearer ${token}` } : {};
+        },
         prepareSendMessagesRequest: ({ body, messages }) => ({
-          body: { ...body, messages, userId },
+          body: { ...body, messages },
         }),
       }),
-    [userId],
+    [],
   );
   const { messages, sendMessage, status, stop, error } = useChat({ transport });
 

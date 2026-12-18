@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
-import { getHealthCheck } from '../utils/api';
+import { getHealthCheck, logoutUser } from '../utils/api';
 import { clearAuthSession, getCurrentUser } from '../utils/storage';
 
 function Settings() {
@@ -28,7 +28,12 @@ function Settings() {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // Clear local session even if network fails.
+    }
     clearAuthSession();
     navigate('/login');
   };
