@@ -1,6 +1,6 @@
 import { clearAuthSession, getAuthToken, setAuthSession } from './storage';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 let refreshPromise = null;
 
@@ -89,9 +89,6 @@ export const apiCall = async (endpoint, options = {}, retryOn401 = true) => {
   return payload;
 };
 
-export const getHealthCheck = () => apiCall('/health-check');
-export const getTest = () => apiCall('/test');
-
 export const registerUser = ({ name, email, password }) =>
   apiCall('/auth/register', {
     method: 'POST',
@@ -118,8 +115,10 @@ export const submitSymptom = ({
   age_group,
   lifestyle,
   activity_level,
+  duration_days,
+  self_severity,
 }) =>
-  apiCall('/health/symptom', {
+  apiCall('/assessments', {
     method: 'POST',
     body: JSON.stringify({
       symptom,
@@ -128,12 +127,27 @@ export const submitSymptom = ({
       age_group,
       lifestyle,
       activity_level,
+      duration_days,
+      self_severity,
     }),
   });
 
-export const getHealthHistory = () => apiCall('/health/history');
+export const getHealthHistory = async () => {
+  const { data } = await apiCall('/assessments');
+  return {
+    data: {
+      history: data.items.map((item) => ({
+        ...item,
+        _id: item.id,
+        symptom: item.matchedSymptom,
+        date: item.createdAt,
+        severityScore: item.parsed.selfSeverity,
+        ...item.profile,
+      })),
+    },
+  };
+};
 
-export const getAllSymptoms = () => apiCall('/recommendations');
+export const getAllSymptoms = () => apiCall('/knowledge/symptoms');
 
-export const getRecommendationBySymptom = (symptom) =>
-  apiCall(`/recommendations/${encodeURIComponent(symptom)}`);
+export const getSnapshot = (id) => apiCall(`/assessments/${id}`);

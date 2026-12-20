@@ -1,8 +1,8 @@
+import { useContext } from 'react';
 import { Navigate } from 'react-router-dom';
-import { isAuthenticated } from '../utils/storage';
-
-function ProtectedRoute({ children }) {
-  return isAuthenticated() ? children : <Navigate to="/login" replace />;
+import { AuthContext } from '../utils/auth';
+export default function ProtectedRoute({ children }) {
+  const { ready, user } = useContext(AuthContext);
+  if (!ready) return <p role="status">Restoring your session…</p>;
+  return user ? children : <Navigate to="/login" replace />;
 }
-
-export default ProtectedRoute;

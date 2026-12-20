@@ -1,33 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
-import { getHealthCheck, logoutUser } from '../utils/api';
-import { clearAuthSession, getCurrentUser } from '../utils/storage';
+import { apiCall, logoutUser } from '../utils/api';
+import { setAuthSession, clearAuthSession, getCurrentUser } from '../utils/storage';
 
 function Settings() {
   const navigate = useNavigate();
   const [user] = useState(() => getCurrentUser() || {});
-  const [backendStatus, setBackendStatus] = useState('Checking...');
-
-  useEffect(() => {
-    let active = true;
-    getHealthCheck()
-      .then((res) => {
-        if (active) {
-          setBackendStatus(res?.data?.message || 'Connected');
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setBackendStatus('Unavailable');
-        }
+  const [remember, setRemember] = useState(!!user.preferences?.rememberChats);
+  const [notice, setNotice] = useState('');
+  async function changeMemory() {
+    try {
+      const { data } = await apiCall('/users/me/preferences', {
+        method: 'PATCH',
+        body: JSON.stringify({ rememberChats: !remember }),
       });
-    return () => {
-      active = false;
-    };
-  }, []);
-
+      setAuthSession(null, data.user);
+      setRemember(!remember);
+      setNotice('Preference saved');
+    } catch {
+      setNotice('Could not save preference. Try again.');
+    }
+  }
   const handleLogout = async () => {
     try {
       await logoutUser();
@@ -63,18 +58,15 @@ function Settings() {
           </div>
         </Panel>
 
-        <Panel title="Backend Connection" description="Status of the TriDosha AI API server.">
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
-            <div>
-              <p className="text-sm font-medium text-slate-900">API Server</p>
-              <p className="text-xs text-slate-500">{backendStatus}</p>
-            </div>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-100">
-              {backendStatus === 'Unavailable' ? 'Offline' : 'Connected'}
-            </span>
-          </div>
+        <Panel
+          title="Chat privacy"
+          description="When enabled, chat content may be stored with Supermemory for future personalization. Turning it off does not erase previous chats."
+        >
+          <label>
+            <input type="checkbox" checked={remember} onChange={changeMemory} /> Remember my chats
+          </label>
+          <p role="status">{notice}</p>
         </Panel>
-
         <Panel
           title="Appearance"
           description="TriDosha currently uses a clean light theme tuned for readability."

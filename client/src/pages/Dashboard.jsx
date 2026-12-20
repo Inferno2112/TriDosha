@@ -1,3 +1,4 @@
+import Trends from '../components/Trends';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
@@ -5,13 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
-import {
-  getAllSymptoms,
-  getHealthCheck,
-  getHealthHistory,
-  getRecommendationBySymptom,
-  getTest,
-} from '../utils/api';
+import { getAllSymptoms, getHealthHistory, getSnapshot } from '../utils/api';
 import { getCurrentUser } from '../utils/storage';
 
 function Dashboard() {
@@ -20,34 +15,18 @@ function Dashboard() {
 
   const [history, setHistory] = useState([]);
   const [symptomDoshaMap, setSymptomDoshaMap] = useState({});
-  const [apiData, setApiData] = useState({
-    healthCheck: null,
-    test: null,
-    error: '',
-  });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     const loadDashboard = async () => {
       try {
-        const [healthRes, testRes, historyRes, symptomsRes] = await Promise.allSettled([
-          getHealthCheck(),
-          getTest(),
+        const [historyRes, symptomsRes] = await Promise.allSettled([
           getHealthHistory(),
           getAllSymptoms(),
         ]);
 
         if (!active) return;
-
-        setApiData({
-          healthCheck: healthRes.status === 'fulfilled' ? healthRes.value : null,
-          test: testRes.status === 'fulfilled' ? testRes.value : null,
-          error:
-            healthRes.status === 'rejected'
-              ? healthRes.reason?.message || 'Backend unreachable'
-              : '',
-        });
 
         if (historyRes.status === 'fulfilled') {
           setHistory(
@@ -102,8 +81,8 @@ function Dashboard() {
 
   const handleViewAssessment = async (symptom) => {
     try {
-      const res = await getRecommendationBySymptom(symptom);
-      navigate('/result', { state: { assessment: res?.data?.recommendations } });
+      const res = await getSnapshot(symptom);
+      navigate('/result', { state: { assessment: res.data } });
     } catch {
       navigate('/result');
     }
@@ -118,47 +97,13 @@ function Dashboard() {
       />
 
       <div className="mx-auto max-w-6xl space-y-8 px-6 py-8 lg:px-10">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Backend Health Check</CardTitle>
-              <CardDescription>Live API connection status</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {apiData.healthCheck ? (
-                <div className="flex items-center gap-2">
-                  <Badge variant="success">Connected</Badge>
-                  <span className="text-sm text-slate-600">
-                    {apiData.healthCheck.data?.message}
-                  </span>
-                </div>
-              ) : (
-                <span className="text-sm text-slate-500">
-                  {apiData.error || 'Checking backend...'}
-                </span>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">API Test Endpoint</CardTitle>
-              <CardDescription>Express & MongoDB service check</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {apiData.test ? (
-                <div className="flex items-center gap-2">
-                  <Badge variant="primary">Active</Badge>
-                  <span className="text-sm text-slate-600">{apiData.test.data?.message}</span>
-                </div>
-              ) : (
-                <span className="text-sm text-slate-500">
-                  {apiData.error || 'Checking endpoint...'}
-                </span>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        <button
+          className="rounded-xl bg-emerald-800 px-5 py-3 text-white"
+          onClick={() => navigate('/prakriti')}
+        >
+          Explore your Prakriti →
+        </button>
+        <Trends />
 
         <div className="grid gap-6 md:grid-cols-3">
           <Card>
@@ -280,7 +225,7 @@ function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-xl">Recent Assessments</CardTitle>
-            <CardDescription>Your latest logged symptoms from MongoDB</CardDescription>
+            <CardDescription>Your latest logged symptoms </CardDescription>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -340,7 +285,7 @@ function Dashboard() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleViewAssessment(item.symptom)}
+                            onClick={() => handleViewAssessment(item.id)}
                           >
                             View
                           </Button>

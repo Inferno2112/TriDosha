@@ -1,16 +1,16 @@
-const TOKEN_KEY = 'token';
+let accessToken = '';
 const USER_KEY = 'user';
 const LATEST_RESULT_PREFIX = 'tridosha_latest_result_';
 
 export const getAuthToken = () => {
   if (typeof window === 'undefined') return '';
-  return localStorage.getItem(TOKEN_KEY) || '';
+  return accessToken;
 };
 
 export const getCurrentUser = () => {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = sessionStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -19,24 +19,35 @@ export const getCurrentUser = () => {
 
 export const setAuthSession = (token, user) => {
   if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
+    accessToken = token;
   }
   if (user) {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user));
   }
+  window.dispatchEvent(new Event('session-change'));
 };
 
 export const clearAuthSession = () => {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+  const user = getCurrentUser();
+  sessionStorage.removeItem(LATEST_RESULT_PREFIX + (user?.id || user?.email));
+  accessToken = '';
+  sessionStorage.removeItem(USER_KEY);
+  window.dispatchEvent(new Event('session-change'));
 };
 
-export const isAuthenticated = () => Boolean(getAuthToken() && getCurrentUser());
+export const isAuthenticated = () => {
+  try {
+    const body = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return !!getCurrentUser() && JSON.parse(atob(body)).exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+};
 
 export const getLatestResult = (userId) => {
   if (typeof window === 'undefined' || !userId) return null;
   try {
-    const raw = localStorage.getItem(`${LATEST_RESULT_PREFIX}${userId}`);
+    const raw = sessionStorage.getItem(`${LATEST_RESULT_PREFIX}${userId}`);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -45,5 +56,5 @@ export const getLatestResult = (userId) => {
 
 export const saveLatestResult = (userId, result) => {
   if (typeof window === 'undefined' || !userId) return;
-  localStorage.setItem(`${LATEST_RESULT_PREFIX}${userId}`, JSON.stringify(result));
+  sessionStorage.setItem(`${LATEST_RESULT_PREFIX}${userId}`, JSON.stringify(result));
 };

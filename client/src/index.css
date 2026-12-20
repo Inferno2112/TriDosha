@@ -19,3 +19,12 @@ body {
     radial-gradient(circle at top right, rgba(56, 189, 248, 0.1), transparent 35%),
     radial-gradient(circle at top left, rgba(16, 185, 129, 0.09), transparent 30%), #f8fafc;
 }
+
+@media print {
+  aside, nav, button {display:none !important}
+  main {margin:0 !important}
+  section, li {break-inside:avoid}
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {animation-duration:0.01ms!important;transition-duration:0.01ms!important}
+}

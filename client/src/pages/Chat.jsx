@@ -5,7 +5,7 @@ import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import ChatMarkdown from '../components/ChatMarkdown';
-import { API_BASE_URL } from '../utils/api';
+import { apiCall, refreshAccessToken, API_BASE_URL } from '../utils/api';
 import { getAuthToken } from '../utils/storage';
 import { cn } from '../utils/cn';
 
@@ -29,22 +29,66 @@ const SUGGESTIONS = [
 ];
 
 function Chat() {
+  const [selected] = useState(() => new Map());
+  const [threads, setThreads] = useState([]);
+  const [notice, setNotice] = useState('');
+  async function refreshThreads() {
+    try {
+      setThreads((await apiCall('/conversations')).data);
+    } catch {
+      setNotice('Chat list unavailable.');
+    }
+  }
+  useEffect(() => {
+    const ctrl = new AbortController();
+    apiCall('/conversations', { signal: ctrl.signal })
+      .then((res) => setThreads(res.data))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setNotice('Chat list unavailable.');
+      });
+    return () => ctrl.abort();
+  }, []);
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: `${API_BASE_URL}/chat`,
         credentials: 'include',
+        fetch: async (url, options) => {
+          let response = await fetch(url, options);
+          if (response.status === 401) {
+            const token = await refreshAccessToken();
+            if (token) {
+              const headers = new Headers(options.headers);
+              headers.set('Authorization', 'Bearer ' + token);
+              response = await fetch(url, { ...options, headers });
+            }
+          }
+          const id = response.headers.get('X-Conversation-Id');
+          if (id) {
+            selected.set('id', id);
+            void refreshThreads();
+          }
+          return response;
+        },
         headers: () => {
           const token = getAuthToken();
           return token ? { Authorization: `Bearer ${token}` } : {};
         },
         prepareSendMessagesRequest: ({ body, messages }) => ({
-          body: { ...body, messages },
+          body: {
+            ...body,
+            conversationId: selected.get('id') || undefined,
+            messages: messages
+              .slice(-20)
+              .map((m) => ({ role: m.role, content: messagePartsToText(m) })),
+          },
         }),
       }),
-    [],
+    [selected],
   );
-  const { messages, sendMessage, status, stop, error } = useChat({ transport });
+  const { messages, setMessages, regenerate, sendMessage, status, stop, error } = useChat({
+    transport,
+  });
 
   const [input, setInput] = useState('');
   const scrollRef = useRef(null);
@@ -58,6 +102,28 @@ function Chat() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, status]);
 
+  async function manage(id, method) {
+    try {
+      const title = method === 'PATCH' ? window.prompt('New chat title') : null;
+      if (method === 'PATCH' && !title) return;
+      if (method === 'DELETE' && !window.confirm('Delete this saved chat?')) return;
+      const res = await apiCall('/conversations/' + id, {
+        method,
+        body: title ? JSON.stringify({ title }) : undefined,
+      });
+      if (method === 'GET') {
+        selected.set('id', id);
+        setMessages(res.data);
+      }
+      if (method === 'DELETE' && id === selected.get('id')) {
+        selected.delete('id');
+        setMessages([]);
+      }
+      await refreshThreads();
+    } catch {
+      setNotice('Could not update this chat. Please retry.');
+    }
+  }
   const handleSend = (text) => {
     const trimmed = text.trim();
     if (!trimmed || isStreaming) return;
@@ -88,6 +154,33 @@ function Chat() {
         description="Ask about Ayurveda, doshas, routines, and lifestyle guidance."
       />
 
+      <details className="mx-auto w-full max-w-3xl p-4">
+        <summary className="cursor-pointer">Saved chats ({threads.length})</summary>
+        <p className="text-sm">Enable Remember my chats in Settings to save conversations.</p>
+        <fieldset disabled={isStreaming}>
+          <button
+            onClick={() => {
+              selected.delete('id');
+              setMessages([]);
+            }}
+          >
+            + New chat
+          </button>
+          {threads.map((t) => (
+            <div key={t._id} className="flex flex-wrap gap-3 border-t py-2">
+              <button className="mr-auto break-all" onClick={() => manage(t._id, 'GET')}>
+                {t.title}
+              </button>
+              <button onClick={() => manage(t._id, 'PATCH')}>Rename</button>
+              <button onClick={() => manage(t._id, 'DELETE')}>Delete</button>
+            </div>
+          ))}
+        </fieldset>
+      </details>
+      {notice && <p role="alert">{notice}</p>}
+      {!isStreaming && messages.at(-1)?.role === 'assistant' && (
+        <button onClick={() => regenerate()}>Regenerate</button>
+      )}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 lg:px-8">
         <div className="mx-auto w-full max-w-3xl">
           {isEmpty ? (

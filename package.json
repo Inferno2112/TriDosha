@@ -13,7 +13,10 @@
     "lint": "npm run lint --workspace=client && npm run lint --workspace=server",
     "format": "prettier --write \"client/**/*.{js,jsx,css,html,md,json}\" \"server/**/*.{js,mjs,md}\" README.md package.json",
     "format:check": "prettier --check \"client/**/*.{js,jsx,css,html,md,json}\" \"server/**/*.{js,mjs,md}\" README.md package.json",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "validate:data": "node server/utils/corpus.js",
+    "eval": "node server/evals/run.js",
+    "embed:corpus": "cd server && node src/modules/knowledge/search.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

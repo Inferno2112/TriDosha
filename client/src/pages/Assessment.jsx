@@ -4,7 +4,7 @@ import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import { Badge } from '../components/Badge';
-import { getAllSymptoms, submitSymptom } from '../utils/api';
+import { API_BASE_URL, getAllSymptoms, submitSymptom } from '../utils/api';
 import { getCurrentUser, saveLatestResult } from '../utils/storage';
 
 const POPULAR_SYMPTOMS = [
@@ -26,12 +26,39 @@ function Assessment() {
   const [symptoms, setSymptoms] = useState([]);
   const [form, setForm] = useState({
     symptom: '',
+    duration_days: '',
+    self_severity: '',
     wake_up_time: '07:00',
     sleep_time: '23:00',
     age_group: 'adult',
     lifestyle: 'working',
     activity_level: 'medium',
   });
+  const [page, setPage] = useState(1);
+  const [choices, setChoices] = useState([]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      if (!form.symptom.trim()) {
+        setChoices([]);
+        return;
+      }
+      try {
+        const response = await fetch(
+          API_BASE_URL + '/knowledge/symptoms?q=' + encodeURIComponent(form.symptom),
+          { signal: ctrl.signal },
+        );
+        const result = await response.json();
+        if (!ctrl.signal.aborted) setChoices(result.data.symptoms);
+      } catch {
+        if (!ctrl.signal.aborted) setChoices([]);
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [form.symptom]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -69,11 +96,22 @@ function Assessment() {
       return;
     }
 
+    if (page < 3) {
+      setError('');
+      setPage(page + 1);
+      return;
+    }
+    if (form.wake_up_time === form.sleep_time) {
+      setError('Choose different wake and sleep times.');
+      return;
+    }
     setError('');
     setIsSubmitting(true);
     try {
       const response = await submitSymptom({
         ...form,
+        duration_days: form.duration_days || undefined,
+        self_severity: form.self_severity || undefined,
         symptom: trimmedSymptom,
       });
       const assessment = response?.data;
@@ -108,139 +146,220 @@ function Assessment() {
           onSubmit={handleSubmit}
           className="space-y-6 rounded-2xl border border-emerald-100/70 bg-white/90 p-6 shadow-sm ring-1 ring-black/[0.02] backdrop-blur-sm md:p-8"
         >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="symptom-input" className="block text-sm font-semibold text-slate-900">
-                Symptom
-              </label>
-              {symptoms.length > 0 ? (
-                <Badge variant="success">{symptoms.length} Ayurvedic profiles loaded</Badge>
-              ) : null}
-            </div>
-            <input
-              id="symptom-input"
-              name="symptom"
-              type="text"
-              list="tridosha-symptoms"
-              value={form.symptom}
-              onChange={handleChange}
-              placeholder="e.g. cold, cough, headache, acne, fatigue"
-              required
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-            />
-            <datalist id="tridosha-symptoms">
-              {symptoms.map((entry) => (
-                <option key={entry.symptom} value={entry.symptom} />
-              ))}
-            </datalist>
+          <p role="status" className="font-semibold text-emerald-800">
+            Step {page} of 3 · {['Symptoms', 'Details', 'Schedule'][page - 1]}
+          </p>
+          {page === 1 && (
+            <>
+              {' '}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="symptom-input"
+                    className="block text-sm font-semibold text-slate-900"
+                  >
+                    Symptom
+                  </label>
+                  {symptoms.length > 0 ? (
+                    <Badge variant="success">{symptoms.length} search terms</Badge>
+                  ) : null}
+                </div>
+                <input
+                  id="symptom-input"
+                  name="symptom"
+                  type="text"
+                  maxLength={300}
+                  list="tridosha-symptoms"
+                  value={form.symptom}
+                  onChange={handleChange}
+                  placeholder="e.g. cold, cough, headache, acne, fatigue"
+                  required
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+                <datalist id="tridosha-symptoms">
+                  {symptoms.map((entry) => (
+                    <option key={entry.symptom} value={entry.symptom} />
+                  ))}
+                </datalist>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              {quickPicks.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, symptom: item }))}
-                  className={
-                    'rounded-full px-3 py-1 text-xs font-medium capitalize transition ' +
-                    (form.symptom.toLowerCase() === item.toLowerCase()
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100')
-                  }
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {quickPicks.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, symptom: item }))}
+                      className={
+                        'rounded-full px-3 py-1 text-xs font-medium capitalize transition ' +
+                        (form.symptom.toLowerCase() === item.toLowerCase()
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100')
+                      }
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {choices.length > 0 && (
+                <div className="flex flex-wrap gap-3">
+                  Did you mean{' '}
+                  {choices.map((c) => (
+                    <button
+                      type="button"
+                      className="text-emerald-800 underline"
+                      key={c.symptom}
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          duration_days: form.duration_days || undefined,
+                          self_severity: form.self_severity || undefined,
+                          symptom: c.symptom,
+                        })
+                      }
+                    >
+                      {c.symptom} · {Math.round(c.confidence * 100)}%
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {page === 3 && (
+            <>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="wake-up-time"
+                    className="block text-sm font-semibold text-slate-900"
+                  >
+                    Wake-up Time
+                  </label>
+                  <input
+                    id="wake-up-time"
+                    name="wake_up_time"
+                    type="time"
+                    value={form.wake_up_time}
+                    onChange={handleChange}
+                    required
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  />
+                </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <label htmlFor="wake-up-time" className="block text-sm font-semibold text-slate-900">
-                Wake-up Time
-              </label>
-              <input
-                id="wake-up-time"
-                name="wake_up_time"
-                type="time"
-                value={form.wake_up_time}
-                onChange={handleChange}
-                required
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
+                <div>
+                  <label
+                    htmlFor="sleep-time"
+                    className="block text-sm font-semibold text-slate-900"
+                  >
+                    Sleep Time
+                  </label>
+                  <input
+                    id="sleep-time"
+                    name="sleep_time"
+                    type="time"
+                    value={form.sleep_time}
+                    onChange={handleChange}
+                    required
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  />
+                </div>
+              </div>
+              <p>Sleep times after midnight count toward the next day.</p>
+            </>
+          )}
+          {page === 2 && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label>
+                  Duration in days (optional)
+                  <input
+                    className="block rounded-xl border p-3"
+                    type="number"
+                    min="0"
+                    max="365"
+                    name="duration_days"
+                    value={form.duration_days}
+                    onChange={handleChange}
+                  />
+                </label>
+                <label>
+                  Severity
+                  <select
+                    className="block rounded-xl border p-3"
+                    name="self_severity"
+                    value={form.self_severity}
+                    onChange={handleChange}
+                  >
+                    <option value="">Unrated</option>
+                    {[1, 2, 3, 4, 5].map((x) => (
+                      <option key={x} value={x}>
+                        {x} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="grid gap-5 md:grid-cols-3">
+                <div>
+                  <label htmlFor="age-group" className="block text-sm font-semibold text-slate-900">
+                    Age Group
+                  </label>
+                  <select
+                    id="age-group"
+                    name="age_group"
+                    value={form.age_group}
+                    onChange={handleChange}
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  >
+                    <option value="young">Young</option>
+                    <option value="adult">Adult</option>
+                    <option value="elderly">Elderly</option>
+                  </select>
+                </div>
 
-            <div>
-              <label htmlFor="sleep-time" className="block text-sm font-semibold text-slate-900">
-                Sleep Time
-              </label>
-              <input
-                id="sleep-time"
-                name="sleep_time"
-                type="time"
-                value={form.sleep_time}
-                onChange={handleChange}
-                required
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
-          </div>
+                <div>
+                  <label htmlFor="lifestyle" className="block text-sm font-semibold text-slate-900">
+                    Lifestyle
+                  </label>
+                  <select
+                    id="lifestyle"
+                    name="lifestyle"
+                    value={form.lifestyle}
+                    onChange={handleChange}
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  >
+                    <option value="student">Student</option>
+                    <option value="working">Working</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
-            <div>
-              <label htmlFor="age-group" className="block text-sm font-semibold text-slate-900">
-                Age Group
-              </label>
-              <select
-                id="age-group"
-                name="age_group"
-                value={form.age_group}
-                onChange={handleChange}
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              >
-                <option value="young">Young</option>
-                <option value="adult">Adult</option>
-                <option value="elderly">Elderly</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="lifestyle" className="block text-sm font-semibold text-slate-900">
-                Lifestyle
-              </label>
-              <select
-                id="lifestyle"
-                name="lifestyle"
-                value={form.lifestyle}
-                onChange={handleChange}
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              >
-                <option value="student">Student</option>
-                <option value="working">Working</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="activity-level"
-                className="block text-sm font-semibold text-slate-900"
-              >
-                Activity Level
-              </label>
-              <select
-                id="activity-level"
-                name="activity_level"
-                value={form.activity_level}
-                onChange={handleChange}
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-            </div>
-          </div>
-
+                <div>
+                  <label
+                    htmlFor="activity-level"
+                    className="block text-sm font-semibold text-slate-900"
+                  >
+                    Activity Level
+                  </label>
+                  <select
+                    id="activity-level"
+                    name="activity_level"
+                    value={form.activity_level}
+                    onChange={handleChange}
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
+          {page > 1 && (
+            <button type="button" onClick={() => setPage(page - 1)}>
+              ← Back
+            </button>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
             <p className="text-xs text-slate-500">
               Each assessment logs your entry to health history and detects 30-day symptom patterns.
@@ -250,7 +369,7 @@ function Assessment() {
               disabled={isSubmitting}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? 'Analyzing...' : 'Analyze & Generate Routine'}
+              {page < 3 ? 'Continue' : isSubmitting ? 'Saving…' : 'View assessment'}
             </button>
           </div>
         </form>

@@ -4,9 +4,10 @@ import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import { Badge } from '../components/Badge';
-import { getHealthHistory, getRecommendationBySymptom } from '../utils/api';
+import { getHealthHistory, getSnapshot } from '../utils/api';
 
 function getSeverityBadge(score) {
+  if (!score) return { label: 'Unrated', variant: 'primary' };
   if (score >= 4) return { label: `Severity ${score}/5`, variant: 'danger' };
   if (score === 3) return { label: `Severity ${score}/5`, variant: 'warning' };
   return { label: `Severity ${score || 1}/5`, variant: 'success' };
@@ -43,9 +44,9 @@ function History() {
   const handleViewGuidance = async (entry) => {
     setLoadingSymptomId(entry._id);
     try {
-      const res = await getRecommendationBySymptom(entry.symptom);
+      const res = await getSnapshot(entry.id);
       navigate('/result', {
-        state: { assessment: res?.data?.recommendations },
+        state: { assessment: res.data },
       });
     } catch (err) {
       setError(err.message || 'Unable to load guidance for this symptom.');
