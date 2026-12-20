@@ -1,10 +1,7 @@
 const mongoose = require('mongoose');
 const Assessment = require('../../models/Assessment');
 const { AppError } = require('../../utils/AppError');
-const {
-  getRecommendationsBySymptom,
-  normalizeProfile,
-} = require('../../../utils/recommendationEngine');
+const { normalizeProfile } = require('../../../utils/recommendationEngine');
 const { generateRoutine } = require('../../../utils/routineGenerator');
 
 async function detectPatternFromDb(userId, matchedProfileId) {
@@ -12,25 +9,12 @@ async function detectPatternFromDb(userId, matchedProfileId) {
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
   // Query only matching symptom logs for this user in the last 30 days using the compound index.
-  const recentMatching = await Assessment.find({
+  const previous = await Assessment.countDocuments({
     userId,
     matchedProfileId,
     createdAt: { $gte: thirtyDaysAgo },
-  })
-    .sort({ createdAt: 1 })
-    .select('parsed.selfSeverity createdAt')
-    .lean();
-
-  const historyCount = recentMatching.length;
-  let patternAlert = '';
-  if (historyCount >= 3) {
-    patternAlert = `You logged ${matchedProfileId} ${historyCount} times in the last 30 days. Consider discussing this pattern with a doctor.`;
-  }
-
-  return {
-    historyCount,
-    patternAlert,
-  };
+  });
+  return require('../../../utils/patternDetector').pattern(matchedProfileId, previous);
 }
 
 async function createAssessment(userId, input) {
@@ -41,59 +25,72 @@ async function createAssessment(userId, input) {
     activity_level: input.activity_level,
   });
 
-  const recommendations = getRecommendationsBySymptom(normalizedSymptom, {
-    age_group: profile.ageGroup,
-    lifestyle: profile.lifestyle,
-    activity_level: profile.activityLevel,
-  });
-
-  const matchedProfileId =
-    recommendations.matched && recommendations.matchedSymptom
-      ? recommendations.matchedSymptom.toLowerCase()
-      : normalizedSymptom;
-
+  const { triage } = require('../../../utils/domain');
+  const { rank } = require('../../../utils/rank');
+  let safety = triage(normalizedSymptom, input.duration_days, input.self_severity);
+  const env = require('../../config/env').getEnv();
+  const model =
+    env.GOOGLE_GENERATIVE_AI_API_KEY &&
+    process.env.ENABLE_AI_PARSER === 'true' &&
+    safety.level === 'self_care'
+      ? require('@ai-sdk/google').google(env.GEMINI_MODEL)
+      : null;
+  const parsed = await require('../ai/agent').parseSymptoms(normalizedSymptom, model);
+  const symptoms = parsed.symptoms;
+  if (safety.level === 'self_care' && parsed.redFlags?.length)
+    safety = {
+      level: 'emergency',
+      reasons: ['Possible red flag'],
+      message: 'Seek emergency help now. In India call 112.',
+    };
+  if (safety.level === 'self_care')
+    safety = triage(
+      normalizedSymptom,
+      input.duration_days ?? parsed.durationDays,
+      input.self_severity ?? parsed.severity,
+    );
+  const allow = safety.level === 'self_care' && symptoms.length > 0;
+  const user = await require('../../models/User').findById(userId).select('prakriti').lean();
+  const ranking = allow ? rank(symptoms, user?.prakriti?.dominant, profile) : [];
+  const matchedProfileId = ranking[0]?.symptom || symptoms[0] || normalizedSymptom;
   const patternInfo = await detectPatternFromDb(userId, matchedProfileId);
-  const routine = generateRoutine(input.wake_up_time, input.sleep_time, recommendations, profile);
-
-  const selfSeverity = input.self_severity ?? 2;
+  const dosha = ranking[0]?.dosha || 'general';
+  const approved = allow
+    ? require('../../../utils/corpus').reviewed.find((x) => x.symptom === matchedProfileId)
+    : null;
   const doc = await Assessment.create({
+    recommendations: approved
+      ? {
+          remedies: approved.remedies,
+          diet: approved.diet,
+          yoga: approved.yoga,
+          lifestyle: approved.lifestyle,
+          sources: approved.sources,
+        }
+      : undefined,
     userId,
-    rawInput: input.symptom.trim(),
-    parsed: {
-      symptoms: [matchedProfileId],
-      durationDays: input.duration_days ?? null,
-      selfSeverity,
-    },
-    matchedProfileId,
-    matchedSymptom: recommendations.matchedSymptom || matchedProfileId,
-    dosha: recommendations.dosha,
-    triage: {
-      level: 'self_care',
-      reasons: [],
-      message: '',
-    },
-    doshaEstimate: {
-      vata: recommendations.dosha === 'Vata' ? 60 : 20,
-      pitta: recommendations.dosha === 'Pitta' ? 60 : 20,
-      kapha: recommendations.dosha === 'Kapha' ? 60 : 20,
-      dominant: recommendations.dosha,
-    },
+    rawInput: input.symptom,
     profile,
-    recommendations: {
-      remedies: recommendations.remedies,
-      diet: recommendations.diet,
-      lifestyle: recommendations.lifestyle,
-      yoga: recommendations.yoga,
+    matchedProfileId,
+    matchedSymptom: matchedProfileId,
+    parsed: {
+      symptoms,
+      durationDays: input.duration_days,
+      selfSeverity: input.self_severity ?? null,
     },
-    ranking: [],
-    routine,
-    patternAlert: patternInfo.patternAlert,
-    historyCount: patternInfo.historyCount,
-    personalization: recommendations.personalization || {},
-    fallbackMessage: recommendations.matched
+    triage: safety,
+    ranking,
+    dosha,
+    doshaEstimate: { dominant: dosha, vata: null, pitta: null, kapha: null },
+    routine: allow ? generateRoutine(input.wake_up_time, input.sleep_time) : [],
+    ...patternInfo,
+    fallbackMessage: approved
       ? ''
-      : recommendations.fallbackMessage ||
-        'Symptom not found in dataset. Returning safe preventive recommendations.',
+      : allow
+        ? 'No reviewed remedy is available for this entry.'
+        : safety.level === 'self_care'
+          ? 'No confident match. Try a suggested symptom.'
+          : '',
   });
 
   return serializeAssessment(doc);
@@ -150,19 +147,6 @@ async function listAssessments(userId, { cursor, limit = 20 } = {}) {
   return {
     items,
     nextCursor,
-    // Legacy compatibility alias until client switches to items in Phase 4
-    history: items.map((item) => ({
-      _id: item.id,
-      id: item.id,
-      symptom: item.matchedSymptom,
-      dosha: item.dosha,
-      ageGroup: item.profile?.ageGroup || 'adult',
-      lifestyle: item.profile?.lifestyle || 'other',
-      activityLevel: item.profile?.activityLevel || 'medium',
-      severityScore: item.parsed?.selfSeverity ?? 2,
-      date: item.createdAt,
-      createdAt: item.createdAt,
-    })),
   };
 }
 

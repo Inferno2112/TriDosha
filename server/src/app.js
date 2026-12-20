@@ -12,10 +12,6 @@ const { createAssessmentRouter } = require('./modules/assessment/routes');
 const { createRecommendationsRouter } = require('./modules/knowledge/routes');
 const { createChatRouter } = require('./modules/ai/chatRoutes');
 const { auth } = require('./middleware/auth');
-const { validate } = require('./middleware/validate');
-const { createAssessmentSchema, historyQuerySchema } = require('./modules/assessment/schema');
-const assessmentController = require('./modules/assessment/controller');
-
 function createApp(options = {}) {
   const env = getEnv();
   const app = express();
@@ -39,6 +35,7 @@ function createApp(options = {}) {
         );
       },
       credentials: true,
+      exposedHeaders: ['X-Conversation-Id'],
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
     }),
@@ -65,34 +62,15 @@ function createApp(options = {}) {
     });
   });
 
-  app.get('/api/test', (_req, res) => {
-    res.status(200).json({
-      success: true,
-      data: {
-        message: 'Backend is working',
-      },
-    });
-  });
-
   app.use('/api/auth', createAuthRouter({ authRateLimiter: options.authRateLimiter }));
   app.use('/api/users', createUsersRouter());
+  app.get('/api/analytics/summary', auth, require('./modules/assessment/analytics').summary);
+  app.use('/api/prakriti', auth, require('./modules/assessment/quiz').router);
   app.use('/api/assessments', createAssessmentRouter());
 
-  // Legacy /api/health/* routes kept in Phase 1 until client switches in Phase 4
-  app.post(
-    '/api/health/symptom',
-    auth,
-    validate({ body: createAssessmentSchema }),
-    assessmentController.create,
-  );
-  app.get(
-    '/api/health/history',
-    auth,
-    validate({ query: historyQuerySchema }),
-    assessmentController.list,
-  );
+  app.use('/api/knowledge/symptoms', createRecommendationsRouter());
 
-  app.use('/api/recommendations', createRecommendationsRouter());
+  app.use('/api/conversations', auth, require('./modules/ai/conversations').router);
   app.use('/api/chat', createChatRouter({ chatRateLimiter: options.chatRateLimiter }));
 
   app.use(notFoundHandler);

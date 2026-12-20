@@ -2,19 +2,19 @@ const { z } = require('zod');
 
 const messagePartSchema = z
   .object({
-    type: z.string().min(1).max(64),
-    text: z.string().max(2000, 'Message part exceeds 2000 character limit').optional(),
+    type: z.literal('text'),
+    text: z.string().max(6000, 'Message part exceeds 6000 character limit').optional(),
   })
-  .passthrough();
+  .strip();
 
 const uiMessageSchema = z
   .object({
     id: z.string().max(128).optional(),
-    role: z.enum(['user', 'assistant', 'system']),
+    role: z.enum(['user', 'assistant']),
     parts: z.array(messagePartSchema).min(1).max(20).optional(),
-    content: z.string().max(2000).optional(),
+    content: z.string().max(6000).optional(),
   })
-  .passthrough();
+  .strip();
 
 const chatBodySchema = z
   .object({

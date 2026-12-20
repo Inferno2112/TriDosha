@@ -17,7 +17,8 @@ const createAssessmentSchema = z
     duration_days: z.coerce.number().int().min(0).max(365).optional(),
     self_severity: z.coerce.number().int().min(1).max(5).optional(),
   })
-  .strict();
+  .strict()
+  .refine((x) => x.wake_up_time !== x.sleep_time, 'Wake and sleep must differ');
 
 const historyQuerySchema = z
   .object({
