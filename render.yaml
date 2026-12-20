@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: tridosha-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: render-production
+    buildCommand: npm ci --workspace=server --include=dev
+    startCommand: node server/src/server.js
+    healthCheckPath: /live
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGINS
+        value: https://tridosha-eight.vercel.app
+      - key: MONGO_URI
+        sync: false
+      - key: REPORT_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GOOGLE_GENERATIVE_AI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SUPERMEMORY_API_KEY
+        sync: false

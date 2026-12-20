@@ -444,4 +444,15 @@ describe('Phase 1: Backend correctness, validation, auth, rate limiting, and pri
     await call(a, 'delete', 'users/me');
     expect(await Report.findById(id)).toBeNull();
   });
+
+  it('distinguishes Render liveness from database readiness', async () => {
+    let ready = false;
+    const renderApp = createApp({ behindProxy: true, databaseReady: () => ready });
+    await request(renderApp).get('/live').expect(200);
+    await request(renderApp).get('/api/health').expect(503);
+    await request(renderApp).get('/api/auth/providers').expect(200);
+    await request(renderApp).post('/api/auth/register').send({}).expect(503);
+    ready = true;
+    await request(renderApp).get('/api/health').expect(200);
+  });
 });

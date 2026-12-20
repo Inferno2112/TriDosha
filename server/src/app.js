@@ -16,6 +16,7 @@ function createApp(options = {}) {
   const env = getEnv();
   const app = express();
 
+  if (options.behindProxy) app.set('trust proxy', 1);
   app.use(requestId);
   app.use(helmet());
   app.use(
@@ -42,6 +43,31 @@ function createApp(options = {}) {
   );
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+
+  // Render must be able to start the service before its outbound IPs are allowed in Atlas.
+  app.get('/live', (_req, res) => res.status(200).json({ status: 'live' }));
+  app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use((req, res, next) => {
+    if (
+      !options.databaseReady ||
+      options.databaseReady() ||
+      ['/api/auth/providers', '/api/knowledge/symptoms'].includes(req.path)
+    )
+      return next();
+    res
+      .set('Retry-After', '15')
+      .status(503)
+      .json({
+        success: false,
+        error: {
+          code: 'DATABASE_UNAVAILABLE',
+          message: 'The database is temporarily unavailable. Please try again shortly.',
+        },
+      });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({
