@@ -4,6 +4,7 @@ import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import { Badge } from '../components/Badge';
+import { getCurrentUser } from '../utils/storage';
 import { getHealthHistory, getSnapshot } from '../utils/api';
 
 function getSeverityBadge(score) {
@@ -15,6 +16,21 @@ function getSeverityBadge(score) {
 
 function History() {
   const navigate = useNavigate();
+  const [cursor, setCursor] = useState(null);
+  const [more, setMore] = useState(false);
+  async function older() {
+    setMore(true);
+    setError('');
+    try {
+      const { data } = await getHealthHistory(cursor);
+      setHistory((old) => [...old, ...data.history]);
+      setCursor(data.nextCursor);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setMore(false);
+    }
+  }
   const [history, setHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,6 +41,7 @@ function History() {
     getHealthHistory()
       .then((res) => {
         if (active) {
+          setCursor(res.data.nextCursor);
           setHistory(Array.isArray(res?.data?.history) ? res.data.history : []);
         }
       })
@@ -46,7 +63,7 @@ function History() {
     try {
       const res = await getSnapshot(entry.id);
       navigate('/result', {
-        state: { assessment: res.data },
+        state: { assessment: res.data, owner: getCurrentUser()?.id },
       });
     } catch (err) {
       setError(err.message || 'Unable to load guidance for this symptom.');
@@ -131,7 +148,7 @@ function History() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2.5">
                         <h3 className="text-base font-semibold capitalize text-slate-900">
-                          {item.symptom}
+                          {item.parsed.symptoms.join(', ') || item.symptom}
                         </h3>
                         <Badge variant={severity.variant}>{severity.label}</Badge>
                       </div>
@@ -152,6 +169,11 @@ function History() {
                 );
               })}
             </div>
+            {cursor && (
+              <button className="td-btn" disabled={more} onClick={older}>
+                {more ? 'Loading…' : 'Show older check-ins'}
+              </button>
+            )}
           </div>
         )}
       </section>

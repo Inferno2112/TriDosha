@@ -17,6 +17,8 @@ const envSchema = z
     DAILY_TOKEN_BUDGET: z.coerce.number().int().min(1000).default(50000),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional().default(''),
     SUPERMEMORY_API_KEY: z.string().optional().default(''),
+    REPORT_KEY: z.union([z.literal(''), z.string().regex(/^[a-fA-F0-9]{64}$/)]).default(''),
+    GOOGLE_CLIENT_ID: z.string().trim().default(''),
     GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
     GEMINI_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-001'),
   })

@@ -51,3 +51,7 @@ it('compares parallel and perpendicular vectors', () => {
   expect(cosine([1, 0], [0, 1])).toBe(0);
   expect(cosine([1, 0], [2, 0])).toBe(1);
 });
+
+it('prioritizes an explicit emergency even without recognized symptom words', () => {
+  expect(triage('Other', undefined, undefined, true).level).toBe('emergency');
+});

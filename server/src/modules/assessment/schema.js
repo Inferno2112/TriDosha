@@ -14,6 +14,8 @@ const createAssessmentSchema = z
     age_group: z.enum(['young', 'adult', 'elderly']).optional().default('adult'),
     lifestyle: z.enum(['student', 'working', 'other']).optional().default('other'),
     activity_level: z.enum(['low', 'medium', 'high']).optional().default('medium'),
+    urgent: z.boolean().default(false),
+    course: z.enum(['new', 'improving', 'same', 'worse']).default('new'),
     duration_days: z.coerce.number().int().min(0).max(365).optional(),
     self_severity: z.coerce.number().int().min(1).max(5).optional(),
   })

@@ -60,7 +60,17 @@ npm run eval
 
 The integration tests use temporary MongoDB. Set MONGOMS_SYSTEM_BINARY to a local mongod executable to avoid a binary download. With the dev servers and Google Chrome running, `node e2e/smoke.cjs` checks signup, quiz, overnight assessment, history and emergency chat at 360 px. It deletes its temporary account.
 
-See [offline evaluation](docs/evals.md) and [design notes](docs/decisions/refinement.md). The production entry bundle went from 1,352.53 to 265.55 kB minified on the local Node 24 build. The separate Three.js chunk is 525 kB and loads only on Home with motion enabled.
+See [offline evaluation](docs/evals.md) and [design notes](docs/decisions/refinement.md). The production entry bundle went from 1,352.53 to 265.55 kB minified on the local Node 24 build. The landing page now uses a local SVG illustration.
+
+## Google login, meals and reports
+
+Email signup works without Google configuration. For [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid), create a Web application OAuth client. Add the actual browser origin (for example `http://localhost:5173`) to Authorized JavaScript origins, set GOOGLE_CLIENT_ID in server/.env to the public Web client ID, then restart the API. No OAuth client secret goes into the browser. Keep this ID separate from the Gemini API key. Password accounts are never auto-linked by email.
+
+The weekly menu saves food preferences, exclusions and meals for the signed-in account through GET and PUT /api/meals. The suggestions are illustrative, without allergy certification or disease-specific nutrition calculations.
+
+Before uploading reports generate a separate 32-byte key with `openssl rand -hex 32` and store it as REPORT_KEY in server/.env. Keep an access-controlled backup. Replacing or losing it makes existing uploads unreadable. File contents use AES-256-GCM with per-file nonces. Metadata including filenames remains readable by the server. Reports are excluded from AI and memory. GET /api/reports lists metadata. POST sends raw PDF, JPEG or PNG up to 5 MiB. GET or DELETE /api/reports/:id operates on a single owned report. The export contains metadata only. Download each file separately. Validation checks signatures and size, without malware scanning. Use synthetic files until a security and privacy review is complete.
+
+See [Charaka study chat](docs/charaka.md) for the Sanskrit corpus and its limitations.
 
 ## Provider configuration
 

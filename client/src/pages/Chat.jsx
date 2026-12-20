@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
@@ -15,21 +16,16 @@ const SUGGESTIONS = [
     prompt: 'What are the three doshas in Ayurveda and how do they differ?',
   },
   {
-    title: 'Afternoon slump',
-    prompt: 'I feel tired every afternoon — which dosha might be imbalanced?',
+    title: 'Sleep in the text',
+    prompt: 'What does Charaka say about sleep?',
   },
-  {
-    title: 'Vata morning routine',
-    prompt: 'Suggest a simple morning routine for a Vata-dominant person.',
-  },
-  {
-    title: 'Pitta-friendly foods',
-    prompt: 'Which foods should I favor and avoid for a Pitta imbalance?',
-  },
+  { title: 'Read a verse', prompt: 'Explain CS 1.1.57 in simple English.' },
+  { title: 'ऋतुचर्या', prompt: 'चरक संहिता में ऋतुचर्या का क्या अर्थ है?' },
 ];
 
 function Chat() {
   const [selected] = useState(() => new Map());
+  const [services, setServices] = useState(null);
   const [threads, setThreads] = useState([]);
   const [notice, setNotice] = useState('');
   async function refreshThreads() {
@@ -41,6 +37,11 @@ function Chat() {
   }
   useEffect(() => {
     const ctrl = new AbortController();
+    apiCall('/chat/status', { signal: ctrl.signal })
+      .then((res) => setServices(res.data))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setNotice('Service status unavailable.');
+      });
     apiCall('/conversations', { signal: ctrl.signal })
       .then((res) => setThreads(res.data))
       .catch(() => {
@@ -62,6 +63,14 @@ function Chat() {
               headers.set('Authorization', 'Bearer ' + token);
               response = await fetch(url, { ...options, headers });
             }
+          }
+          if (!response.ok) {
+            const error = (await response.json().catch(() => null))?.error;
+            throw new Error(
+              error?.code === 'AI_UNCONFIGURED'
+                ? 'Gemini is not configured. Try “What are the three doshas?” for the offline guide.'
+                : error?.message || 'Chat unavailable. Please try again.',
+            );
           }
           const id = response.headers.get('X-Conversation-Id');
           if (id) {
@@ -90,7 +99,8 @@ function Chat() {
     transport,
   });
 
-  const [input, setInput] = useState('');
+  const location = useLocation();
+  const [input, setInput] = useState(location.state?.prompt || '');
   const scrollRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -151,9 +161,18 @@ function Chat() {
       <PageHeader
         eyebrow="TriDosha AI"
         title="Chat"
-        description="Ask about Ayurveda, doshas, routines, and lifestyle guidance."
+        description="Explore the Charaka Samhita in English, Hindi or Hinglish. Open a citation to check the Sanskrit text."
       />
 
+      {services && !services.geminiConfigured && (
+        <p
+          role="status"
+          className="mx-auto w-full max-w-3xl rounded-xl bg-amber-50 p-3 text-sm text-amber-950"
+        >
+          Offline guide · Gemini is not configured. Ask about the three doshas or where to find your
+          history.
+        </p>
+      )}
       <details className="mx-auto w-full max-w-3xl p-4">
         <summary className="cursor-pointer">Saved chats ({threads.length})</summary>
         <p className="text-sm">Enable Remember my chats in Settings to save conversations.</p>

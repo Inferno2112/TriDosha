@@ -1,9 +1,12 @@
+import NextSteps from '../components/NextSteps';
 import { useLocation, Link } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { getCurrentUser, getLatestResult } from '../utils/storage';
 export default function Result() {
   const user = getCurrentUser();
-  const item = useLocation().state?.assessment || getLatestResult(user?.id || user?.email);
+  const { state } = useLocation();
+  const item =
+    (state?.owner === user?.id && state?.assessment) || getLatestResult(user?.id || user?.email);
   const safety = item?.triage;
   return (
     <AppShell>
@@ -42,6 +45,24 @@ export default function Result() {
               {item.parsed.selfSeverity ? item.parsed.selfSeverity + '/5' : 'Unrated'}{' '}
               {item.parsed.durationDays != null && ' · ' + item.parsed.durationDays + ' days'}
             </p>
+            {item.parsed.course && (
+              <p>
+                Symptom changes ·{' '}
+                {
+                  {
+                    new: 'New or unsure',
+                    same: 'Unchanged',
+                    worse: 'Getting worse',
+                    improving: 'Getting better',
+                  }[item.parsed.course]
+                }
+              </p>
+            )}
+            <p className="text-sm text-slate-600">
+              This journal cannot diagnose or treat illness. Consult a qualified doctor for medical
+              advice.
+            </p>
+            {safety.level === 'self_care' && <NextSteps item={item} />}
             {safety.level === 'self_care' && (
               <>
                 {item.recommendations?.sources?.length > 0 && (

@@ -69,9 +69,9 @@ const emergency = [
   /sudden.*head ?ache|worst.*head ?ache|head ?ache.*sudden/,
   /suicid|self harm|kill myself|hurt myself|end my life|want to die/,
 ];
-function triage(text, days, severity) {
+function triage(text, days, severity, urgent = false) {
   const s = normalize(text);
-  if (emergency.some((rule) => rule.test(s)))
+  if (urgent || emergency.some((rule) => rule.test(s)))
     return {
       level: 'emergency',
       reasons: ['Potential emergency'],

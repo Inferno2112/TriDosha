@@ -48,12 +48,47 @@ async function wrapModelWithSupermemory(baseModel, userId, rememberChats) {
   return withSupermemory(baseModel, toSupermemoryContainerTag(userId), {
     apiKey: env.SUPERMEMORY_API_KEY,
     mode: 'full',
-    addMemory: 'always',
+    addMemory: 'never',
     skipMemoryOnError: true,
     promptTemplate: memoryPromptTemplate,
   });
 }
 
+// Await the write once per completed turn so deletion cannot race a background SDK save.
+async function memoryClient() {
+  const { default: Supermemory } = await import('supermemory');
+  return new Supermemory({ apiKey: getEnv().SUPERMEMORY_API_KEY, timeout: 5000, maxRetries: 0 });
+}
+async function recordTurn(userId, text, reply) {
+  try {
+    const client = await memoryClient();
+    await client.add({
+      content: 'User: ' + text + '\n\nAssistant: ' + reply,
+      containerTags: [toSupermemoryContainerTag(userId)],
+    });
+  } catch {
+    logger.warn('Supermemory write unavailable');
+  }
+}
+// New turns can be available before semantic indexing finishes.
+async function recentContext(userId) {
+  try {
+    const client = await memoryClient();
+    const tag = toSupermemoryContainerTag(userId);
+    const { memories } = await client.documents.list({
+      containerTags: [tag],
+      includeContent: true,
+      limit: 3,
+    });
+    return memories
+      .filter((m) => m.containerTags?.includes(tag) && m.content)
+      .map((m) => m.content.split('\n\nAssistant:')[0].slice(0, 500))
+      .join('\n');
+  } catch {
+    logger.warn('Recent memory unavailable');
+    return '';
+  }
+}
 async function deleteUserSupermemory(userId) {
   const env = getEnv();
   if (!env.SUPERMEMORY_API_KEY) {
@@ -73,6 +108,8 @@ async function deleteUserSupermemory(userId) {
 }
 
 module.exports = {
+  recentContext,
+  recordTurn,
   toSupermemoryContainerTag,
   wrapModelWithSupermemory,
   deleteUserSupermemory,

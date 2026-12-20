@@ -22,6 +22,10 @@ describe('Phase 1: Backend correctness, validation, auth, rate limiting, and pri
     process.env.NODE_ENV = 'test';
     process.env.MONGO_URI = mongoServer.getUri();
     process.env.JWT_SECRET = testSecret;
+    process.env.REPORT_KEY = 'fa'.repeat(32);
+    process.env.GOOGLE_CLIENT_ID = 'test.apps.googleusercontent.com';
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY = '';
+    process.env.SUPERMEMORY_API_KEY = '';
     process.env.CORS_ORIGINS = 'http://localhost:5173';
     process.env.RATE_LIMIT_AUTH_MAX = '50';
     process.env.RATE_LIMIT_CHAT_MAX = '5';
@@ -150,6 +154,18 @@ describe('Phase 1: Backend correctness, validation, auth, rate limiting, and pri
       expect(postLogoutRefresh.status).toBe(401);
     });
 
+    it('accepts legacy bcrypt accounts only after password verification', async () => {
+      const email = 'legacy@example.org';
+      const password = await require('bcryptjs').hash('legacy7', 4);
+      await User.collection.insertOne({ name: 'Legacy', email, password });
+      const login = (p) => request(app).post('/api/auth/login').send({ email, password: p });
+      expect((await login('wrong')).status).toBe(401);
+      expect((await User.findOne({ email })).passwordHash).toBeUndefined();
+      const result = await login('legacy7');
+      expect(result.status).toBe(200);
+      expect(result.text).not.toContain(password);
+      expect((await User.findOne({ email })).passwordHash).toBe(password);
+    });
     it('rate limits auth routes at configured threshold', async () => {
       const strictApp = createApp({ authRateLimiter: createAuthRateLimiter(3) });
       for (let i = 0; i < 3; i += 1) {
@@ -303,7 +319,8 @@ describe('Phase 1: Backend correctness, validation, auth, rate limiting, and pri
           .post('/api/chat')
           .set('Authorization', `Bearer ${token}`)
           .send({ messages: [{ role: 'user', parts: [{ type: 'text', text: 'hi' }] }] });
-        expect([400, 503]).toContain(res.status);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('Offline guide');
       }
       const chatLimited = await request(app)
         .post('/api/chat')
@@ -361,5 +378,70 @@ describe('Phase 1: Backend correctness, validation, auth, rate limiting, and pri
           .set('Authorization', 'Bearer ' + a.token)
       ).body.data,
     ).toHaveLength(2);
+  });
+
+  it('checks Google subject and verified email without silently linking accounts', async () => {
+    const { googleUser } = require('../../src/modules/auth/google');
+    const mock = (sub, verified = true) => ({
+      verifyIdToken: async ({ audience }) => {
+        expect(audience).toBe('test.apps.googleusercontent.com');
+        return {
+          getPayload: () => ({ sub, email: 'googletest@example.org', email_verified: verified }),
+        };
+      },
+    });
+    await expect(googleUser('fixture', mock('1', false))).rejects.toMatchObject({
+      statusCode: 401,
+    });
+    const user = await googleUser('fixture', mock('1'));
+    expect((await googleUser('fixture', mock('1'))).id).toBe(user.id);
+    await expect(googleUser('fixture', mock('2'))).rejects.toMatchObject({ statusCode: 409 });
+  });
+  it('isolates encrypted reports and meal plans and routes worsening symptoms to a doctor', async () => {
+    const account = async (name) =>
+      (
+        await request(app)
+          .post('/api/auth/register')
+          .send({ name, email: name + '@example.org', password: 'password123' })
+      ).body.data;
+    const a = await account('First'),
+      b = await account('Second');
+    const call = (who, method, url) =>
+      request(app)
+        [method]('/api/' + url)
+        .set('Authorization', 'Bearer ' + who.token);
+    const bytes = Buffer.from('%PDF-1.4 synthetic report');
+    const upload = (data) =>
+      call(a, 'post', 'reports').set('Content-Type', 'application/pdf').send(data);
+    expect((await upload(Buffer.from('invalid'))).status).toBe(400);
+    const result = await upload(bytes);
+    expect(result.status).toBe(201);
+    const id = result.body.data.id;
+    const Report = require('../../src/models/Report');
+    const stored = await Report.findById(id).select('+encrypted');
+    expect(stored.encrypted.equals(bytes)).toBe(false);
+    expect((await call(b, 'get', 'reports/' + id)).status).toBe(404);
+    expect((await call(b, 'delete', 'reports/' + id)).status).toBe(404);
+    expect((await call(a, 'get', 'reports/' + id)).body.equals(bytes)).toBe(true);
+    const plan = await call(a, 'put', 'meals').send({
+      style: 'Plant-based',
+      avoid: ['Peanuts', 'Wheat', 'Soy'],
+      seed: 0,
+    });
+    expect(plan.body.data.days).toHaveLength(7);
+    expect(JSON.stringify(plan.body.data.days)).not.toMatch(
+      /peanut|wheat|tofu|paneer|chicken|egg/i,
+    );
+    expect((await call(b, 'get', 'meals')).body.data).toBeNull();
+    const assessment = await call(a, 'post', 'assessments').send({
+      symptom: 'cold',
+      course: 'worse',
+      wake_up_time: '07:00',
+      sleep_time: '23:00',
+    });
+    expect(assessment.body.data.triage.level).toBe('see_doctor');
+    expect(assessment.body.data.routine).toEqual([]);
+    await call(a, 'delete', 'users/me');
+    expect(await Report.findById(id)).toBeNull();
   });
 });

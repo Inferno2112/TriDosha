@@ -15,10 +15,21 @@ async function run() {
       token = (await response.json()).data.token;
   });
   try {
-    await go('signup');
+    await go('');
+    await page.getByText('Create your journal').click();
     await page.getByPlaceholder('Full Name').fill('Smoke Tester');
-    await page.getByPlaceholder('Email').fill('smoke-' + crypto.randomUUID() + '@example.org');
-    await page.locator('input[type=password]').fill(crypto.randomUUID());
+    const email = 'smoke-' + crypto.randomUUID() + '@example.org',
+      password = crypto.randomUUID();
+    await page.getByPlaceholder('Email').fill(email);
+    await page.locator('#password').fill(password);
+    await page.locator('[name=confirm]').fill(password);
+    await page.locator('button[type=submit]').click();
+    await page.waitForURL('**/dashboard');
+    await go('settings');
+    await page.getByText('Log out', { exact: true }).click();
+    await page.waitForURL('**/login');
+    await page.getByPlaceholder('Email').fill(email);
+    await page.locator('input[type=password]').fill(password);
     await page.locator('button[type=submit]').click();
     await page.waitForURL('**/dashboard');
     await page.getByText(/Explore your Prakriti/).click();
@@ -39,7 +50,38 @@ async function run() {
     await go('history');
     await page.getByText('View Guidance').first().click();
     await page.getByText(/00:30 Next day/).waitFor();
+    await go('dashboard');
+    await page.locator('.recharts-surface').first().waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= 360));
+    await go('meals');
+    await page.getByText('Create my meal plan').click();
+    await page.getByText('Saved · Vegetarian').waitFor();
+    await page.getByRole('button', { name: 'Monday' }).click();
+    await page.getByText('Vegetable poha with peas').waitFor();
+    await go('reports');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'example.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 synthetic'),
+    });
+    await page.getByRole('button', { name: 'Upload report' }).click();
+    await page.getByText('Report saved.').waitFor();
+    const received = page.waitForEvent('download');
+    await page.getByLabel('Download example.pdf').click();
+    assert.equal((await received).suggestedFilename(), 'example.pdf');
+    page.once('dialog', (d) => d.accept());
+    await page.getByLabel('Delete example.pdf').click();
+    await page.getByText('Report deleted.').waitFor();
+    await go('assessment');
+    await page.locator('#symptom-input').fill('chest pain');
+    await page.locator('button[type=submit]').click();
+    await page.getByRole('link', { name: 'Call 112 in India' }).waitFor();
     await go('chat');
+    if (process.env.TEST_OFFLINE) {
+      await page.locator('textarea').fill('What are the three doshas?');
+      await page.locator('textarea').press('Enter');
+      await page.getByText(/three traditional doshas/).waitFor();
+    }
     await page.locator('textarea').fill('chest pain');
     await page.locator('textarea').press('Enter');
     await page.getByText(/112/).first().waitFor();

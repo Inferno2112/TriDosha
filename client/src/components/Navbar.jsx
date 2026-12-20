@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
-import { isAuthenticated } from '../utils/storage';
+import { useContext } from 'react';
+import { AuthContext } from '../utils/auth';
 
 function Navbar() {
   const navItems = ['Home', 'About', 'Services', 'Products', 'Blog'];
-  const loggedIn = isAuthenticated();
+  const { user: loggedIn } = useContext(AuthContext);
 
   return (
     <header className="sticky top-4 z-50 px-4 pt-4 md:px-20">

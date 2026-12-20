@@ -53,6 +53,7 @@ export const apiCall = async (endpoint, options = {}, retryOn401 = true) => {
   if (
     response.status === 401 &&
     retryOn401 &&
+    !endpoint.startsWith('/auth/google') &&
     !endpoint.startsWith('/auth/login') &&
     !endpoint.startsWith('/auth/register') &&
     !endpoint.startsWith('/auth/refresh')
@@ -66,6 +67,12 @@ export const apiCall = async (endpoint, options = {}, retryOn401 = true) => {
     }
   }
 
+  if (
+    response.ok &&
+    endpoint.startsWith('/reports/') &&
+    response.headers.get('content-type')?.includes('application/octet-stream')
+  )
+    return response.blob();
   let payload = null;
   try {
     payload = await response.json();
@@ -75,6 +82,7 @@ export const apiCall = async (endpoint, options = {}, retryOn401 = true) => {
 
   if (!response.ok) {
     const message =
+      payload?.error?.details?.[0]?.issue ||
       (typeof payload?.error === 'string' ? payload.error : payload?.error?.message) ||
       payload?.message ||
       `Request failed with status ${response.status}`;
@@ -108,34 +116,15 @@ export const logoutUser = () =>
 
 export const getMe = () => apiCall('/auth/me');
 
-export const submitSymptom = ({
-  symptom,
-  wake_up_time,
-  sleep_time,
-  age_group,
-  lifestyle,
-  activity_level,
-  duration_days,
-  self_severity,
-}) =>
-  apiCall('/assessments', {
-    method: 'POST',
-    body: JSON.stringify({
-      symptom,
-      wake_up_time,
-      sleep_time,
-      age_group,
-      lifestyle,
-      activity_level,
-      duration_days,
-      self_severity,
-    }),
-  });
-
-export const getHealthHistory = async () => {
-  const { data } = await apiCall('/assessments');
+export const submitSymptom = (data) =>
+  apiCall('/assessments', { method: 'POST', body: JSON.stringify(data) });
+export const getHealthHistory = async (cursor) => {
+  const { data } = await apiCall(
+    '/assessments' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+  );
   return {
     data: {
+      nextCursor: data.nextCursor,
       history: data.items.map((item) => ({
         ...item,
         _id: item.id,

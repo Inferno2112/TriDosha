@@ -28,3 +28,16 @@ body {
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after {animation-duration:0.01ms!important;transition-duration:0.01ms!important}
 }
+@layer components{
+.td-kicker{font-size:.71rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:#527043}
+.td-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;background:#184d39;color:white;padding:.75rem 1.1rem;border-radius:99px;font-weight:600;font-size:.92rem;transition:background .2s}
+.td-btn:hover{background:#29694e}
+.td-btn:disabled{opacity:.55}
+.td-card{display:block;min-width:0;border:1px solid #dde5db;border-radius:1.25rem;background:#fff;padding:clamp(1rem,2vw,1.55rem);box-shadow:0 4px 18px #142f2304}
+.td-field{width:100%;border:1px solid #c8d5cb;border-radius:.8rem;background:white;padding:.83rem 1rem;font-size:1rem;font-weight:400;color:#18392c}
+.td-field:focus{outline:3px solid #bddac7;border-color:#23523a}
+.td-page{max-width:72rem;margin:auto;padding:clamp(1rem,3.5vw,3rem);color:#173e31}
+.td-title{font-family:Georgia,serif;font-size:clamp(2.2rem,4vw,3.3rem);line-height:1.1;letter-spacing:-.035em}
+}
+button:not(:disabled),summary{cursor:pointer}
+:focus-visible{outline:3px solid #b67a35;outline-offset:3px}

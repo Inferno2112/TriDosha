@@ -27,7 +27,7 @@ async function createAssessment(userId, input) {
 
   const { triage } = require('../../../utils/domain');
   const { rank } = require('../../../utils/rank');
-  let safety = triage(normalizedSymptom, input.duration_days, input.self_severity);
+  let safety = triage(normalizedSymptom, input.duration_days, input.self_severity, input.urgent);
   const env = require('../../config/env').getEnv();
   const model =
     env.GOOGLE_GENERATIVE_AI_API_KEY &&
@@ -49,6 +49,13 @@ async function createAssessment(userId, input) {
       input.duration_days ?? parsed.durationDays,
       input.self_severity ?? parsed.severity,
     );
+  if (safety.level === 'self_care' && input.course === 'worse')
+    safety = {
+      level: 'see_doctor',
+      reasons: ['Worsening symptoms'],
+      message:
+        'You reported worsening symptoms. Contact a doctor promptly and share your health history.',
+    };
   const allow = safety.level === 'self_care' && symptoms.length > 0;
   const user = await require('../../models/User').findById(userId).select('prakriti').lean();
   const ranking = allow ? rank(symptoms, user?.prakriti?.dominant, profile) : [];
@@ -74,6 +81,7 @@ async function createAssessment(userId, input) {
     matchedProfileId,
     matchedSymptom: matchedProfileId,
     parsed: {
+      course: input.course,
       symptoms,
       durationDays: input.duration_days,
       selfSeverity: input.self_severity ?? null,

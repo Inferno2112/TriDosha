@@ -14,6 +14,7 @@ const assessmentSchema = new mongoose.Schema(
     },
     parsed: {
       symptoms: [{ type: String }],
+      course: String,
       durationDays: { type: Number, min: 0, max: 365, default: null },
       selfSeverity: { type: Number, min: 1, max: 5, default: 2 },
     },

@@ -16,6 +16,8 @@ class Boundary extends Component {
   }
 }
 import { Navigate, Route, Routes } from 'react-router-dom';
+const Meals = lazy(() => import('./pages/Meals'));
+const Reports = lazy(() => import('./pages/Reports'));
 const Home = lazy(() => import('./pages/Home'));
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
@@ -32,6 +34,22 @@ function App() {
     <Boundary>
       <Suspense fallback={<p role="status">Loading…</p>}>
         <Routes>
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <Reports />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/meals"
+            element={
+              <ProtectedRoute>
+                <Meals />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/prakriti"
             element={

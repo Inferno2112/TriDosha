@@ -1,6 +1,6 @@
 export function PageHeader({ eyebrow, title, description, actions }) {
   return (
-    <header className="sticky top-0 z-10 border-b border-emerald-100/70 bg-white/80 px-6 py-5 backdrop-blur-xl lg:px-10">
+    <header className="lg:sticky lg:top-0 z-10 border-b border-emerald-100/70 bg-white/80 px-6 py-5 backdrop-blur-xl lg:px-10">
       <div className="mx-auto flex max-w-5xl items-end justify-between gap-6">
         <div className="min-w-0">
           {eyebrow ? (

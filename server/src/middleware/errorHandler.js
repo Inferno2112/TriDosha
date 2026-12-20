@@ -21,6 +21,11 @@ function errorHandler(err, req, res, _next) {
 
   const reqLog = req.log || logger;
 
+  if (err?.type === 'entity.too.large')
+    return res.status(413).json({
+      success: false,
+      error: { code: 'SIZE_LIMIT', message: 'Upload exceeds the size limit.' },
+    });
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
       reqLog.error({ errName: err.name, code: err.code }, 'application error');

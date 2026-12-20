@@ -92,7 +92,9 @@ async function registerUser({ name, email, password }) {
 
 async function loginUser({ email, password }) {
   const normalizedEmail = email.toLowerCase();
-  const user = await User.findOne({ email: normalizedEmail });
+  // Legacy users have a bcrypt digest under password. Lean preserves that
+  // field without exposing it through the explicit public serializer.
+  const user = await User.findOne({ email: normalizedEmail }).lean();
   if (!user) {
     throw new AppError('Invalid credentials', {
       statusCode: 401,
@@ -100,7 +102,8 @@ async function loginUser({ email, password }) {
     });
   }
 
-  const validPassword = await bcrypt.compare(password, user.passwordHash);
+  const digest = user.passwordHash ?? user.password;
+  const validPassword = typeof digest === 'string' && (await bcrypt.compare(password, digest));
   if (!validPassword) {
     throw new AppError('Invalid credentials', {
       statusCode: 401,
@@ -108,14 +111,15 @@ async function loginUser({ email, password }) {
     });
   }
 
+  // Only promote a verified digest. Retain compatibility with the standalone server.
+  if (!user.passwordHash)
+    await User.updateOne(
+      { _id: user._id, passwordHash: { $exists: false } },
+      { $set: { passwordHash: digest } },
+    );
   const token = createAccessToken(user);
   const refresh = await issueRefreshToken(user._id);
-
-  return {
-    token,
-    user: serializeUser(user),
-    refresh,
-  };
+  return { token, user: serializeUser(user), refresh };
 }
 
 async function rotateRefreshToken(rawRefreshToken) {
@@ -193,6 +197,8 @@ async function getCurrentUserById(userId) {
 }
 
 module.exports = {
+  createAccessToken,
+  issueRefreshToken,
   REFRESH_COOKIE_NAME,
   getRefreshCookieOptions,
   serializeUser,

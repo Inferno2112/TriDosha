@@ -37,7 +37,7 @@ function createApp(options = {}) {
       credentials: true,
       exposedHeaders: ['X-Conversation-Id'],
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Report-Name'],
     }),
   );
   app.use(express.json({ limit: '100kb' }));
@@ -63,6 +63,8 @@ function createApp(options = {}) {
   });
 
   app.use('/api/auth', createAuthRouter({ authRateLimiter: options.authRateLimiter }));
+  app.use('/api/meals', require('./modules/users/meals').router);
+  app.use('/api/reports', require('./modules/users/reports').router);
   app.use('/api/users', createUsersRouter());
   app.get('/api/analytics/summary', auth, require('./modules/assessment/analytics').summary);
   app.use('/api/prakriti', auth, require('./modules/assessment/quiz').router);

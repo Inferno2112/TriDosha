@@ -4,7 +4,7 @@ import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/Alert';
 import { Badge } from '../components/Badge';
-import { API_BASE_URL, getAllSymptoms, submitSymptom } from '../utils/api';
+import { apiCall, API_BASE_URL, getAllSymptoms, submitSymptom } from '../utils/api';
 import { getCurrentUser, saveLatestResult } from '../utils/storage';
 
 const POPULAR_SYMPTOMS = [
@@ -26,6 +26,7 @@ function Assessment() {
   const [symptoms, setSymptoms] = useState([]);
   const [form, setForm] = useState({
     symptom: '',
+    course: 'new',
     duration_days: '',
     self_severity: '',
     wake_up_time: '07:00',
@@ -34,6 +35,7 @@ function Assessment() {
     lifestyle: 'working',
     activity_level: 'medium',
   });
+  const [urgent, setUrgent] = useState(false);
   const [page, setPage] = useState(1);
   const [choices, setChoices] = useState([]);
   useEffect(() => {
@@ -91,32 +93,42 @@ function Assessment() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     const trimmedSymptom = form.symptom.trim();
-    if (!trimmedSymptom) {
+    if (!trimmedSymptom && !urgent) {
       setError('Please enter a symptom to analyze.');
       return;
     }
 
-    if (page < 3) {
-      setError('');
-      setPage(page + 1);
-      return;
-    }
-    if (form.wake_up_time === form.sleep_time) {
+    if (page === 3 && form.wake_up_time === form.sleep_time) {
       setError('Choose different wake and sleep times.');
       return;
     }
+    const data = {
+      ...form,
+      symptom: trimmedSymptom || 'Reported emergency',
+      urgent,
+      duration_days: form.duration_days || undefined,
+      self_severity: form.self_severity || undefined,
+    };
     setError('');
     setIsSubmitting(true);
     try {
-      const response = await submitSymptom({
-        ...form,
-        duration_days: form.duration_days || undefined,
-        self_severity: form.self_severity || undefined,
-        symptom: trimmedSymptom,
-      });
+      if (page < 3) {
+        const { data: safety } = await apiCall('/assessments/screen', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        });
+        if (
+          safety.level !== 'emergency' &&
+          (page === 1 || (safety.level === 'self_care' && data.course !== 'worse'))
+        ) {
+          setPage(page + 1);
+          return;
+        }
+      }
+      const response = await submitSymptom(data);
       const assessment = response?.data;
       saveLatestResult(userKey, assessment);
-      navigate('/result', { state: { assessment } });
+      navigate('/result', { state: { assessment, owner: user?.id } });
     } catch (err) {
       setError(err.message || 'Failed to analyze symptom. Please try again.');
     } finally {
@@ -127,12 +139,20 @@ function Assessment() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Preventive Assessment"
-        title="Symptom & Routine Check"
-        description="Log your current symptom and daily schedule to receive dosha-aligned guidance and a personalized routine."
+        eyebrow="Your health journal"
+        title="Health check-in"
+        description="Answer a few questions about your symptoms. Consult a doctor for diagnosis or treatment."
       />
 
       <section className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+          For chest pain, trouble breathing or a suspected emergency, seek urgent help now. In India
+          call{' '}
+          <a href="tel:112" className="font-bold underline">
+            112
+          </a>
+          .
+        </p>
         {error ? (
           <Alert
             variant="error"
@@ -158,7 +178,7 @@ function Assessment() {
                     htmlFor="symptom-input"
                     className="block text-sm font-semibold text-slate-900"
                   >
-                    Symptom
+                    What symptoms are you noticing?
                   </label>
                   {symptoms.length > 0 ? (
                     <Badge variant="success">{symptoms.length} search terms</Badge>
@@ -173,7 +193,7 @@ function Assessment() {
                   value={form.symptom}
                   onChange={handleChange}
                   placeholder="e.g. cold, cough, headache, acne, fatigue"
-                  required
+                  required={!urgent}
                   className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                 />
                 <datalist id="tridosha-symptoms">
@@ -200,6 +220,25 @@ function Assessment() {
                   ))}
                 </div>
               </div>
+              <label className="flex items-start gap-3 rounded-xl border border-amber-200 p-4 text-sm">
+                <input
+                  type="checkbox"
+                  checked={urgent}
+                  onChange={(e) => setUrgent(e.target.checked)}
+                  className="mt-1"
+                />
+                I am having chest pain, struggling to breathe, fainting or experiencing another
+                emergency.
+              </label>
+              {urgent && (
+                <p role="alert" className="rounded-xl bg-red-100 p-4 font-semibold text-red-950">
+                  Seek emergency help now. In India{' '}
+                  <a className="underline" href="tel:112">
+                    call 112
+                  </a>
+                  . Do not wait for this check-in.
+                </p>
+              )}
               {choices.length > 0 && (
                 <div className="flex flex-wrap gap-3">
                   Did you mean{' '}
@@ -211,8 +250,7 @@ function Assessment() {
                       onClick={() =>
                         setForm({
                           ...form,
-                          duration_days: form.duration_days || undefined,
-                          self_severity: form.self_severity || undefined,
+
                           symptom: c.symptom,
                         })
                       }
@@ -268,6 +306,20 @@ function Assessment() {
           )}
           {page === 2 && (
             <>
+              <label className="block font-semibold">
+                How have your symptoms changed?
+                <select
+                  className="td-field mt-2"
+                  name="course"
+                  value={form.course}
+                  onChange={handleChange}
+                >
+                  <option value="new">Just started or unsure</option>
+                  <option value="improving">Getting better</option>
+                  <option value="same">About the same</option>
+                  <option value="worse">Getting worse</option>
+                </select>
+              </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label>
                   Duration in days (optional)
@@ -369,7 +421,13 @@ function Assessment() {
               disabled={isSubmitting}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {page < 3 ? 'Continue' : isSubmitting ? 'Saving…' : 'View assessment'}
+              {urgent
+                ? 'Save emergency check-in'
+                : page < 3
+                  ? 'Continue'
+                  : isSubmitting
+                    ? 'Saving…'
+                    : 'View assessment'}
             </button>
           </div>
         </form>

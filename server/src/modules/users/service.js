@@ -1,3 +1,4 @@
+const Report = require('../../models/Report');
 const User = require('../../models/User');
 const Assessment = require('../../models/Assessment');
 const Conversation = require('../../models/Conversation');
@@ -32,6 +33,8 @@ async function exportUserData(userId) {
   ]);
 
   return {
+    reports: (await Report.find({ userId })).map(require('./reports').info),
+    mealPlan: user.mealPlan,
     exportedAt: new Date().toISOString(),
     user: serializeUser(user),
     assessments,
@@ -47,6 +50,7 @@ async function deleteUserAccount(userId) {
   }
 
   await Promise.all([
+    Report.deleteMany({ userId }),
     Assessment.deleteMany({ userId }),
     Conversation.deleteMany({ userId }),
     Message.deleteMany({ userId }),

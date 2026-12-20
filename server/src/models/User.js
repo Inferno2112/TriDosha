@@ -44,10 +44,14 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    googleSubject: { type: String, unique: true, sparse: true },
     passwordHash: {
       type: String,
-      required: true,
+      required: function () {
+        return !this.googleSubject;
+      },
     },
+    mealPlan: mongoose.Schema.Types.Mixed,
     prakriti: {
       type: prakritiSchema,
       default: () => ({}),

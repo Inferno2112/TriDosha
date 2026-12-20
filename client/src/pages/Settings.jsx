@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { PageHeader } from '../components/PageHeader';
@@ -8,6 +8,14 @@ import { setAuthSession, clearAuthSession, getCurrentUser } from '../utils/stora
 function Settings() {
   const navigate = useNavigate();
   const [user] = useState(() => getCurrentUser() || {});
+  const [services, setServices] = useState(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    apiCall('/chat/status', { signal: ctrl.signal })
+      .then((res) => setServices(res.data))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
   const [remember, setRemember] = useState(!!user.preferences?.rememberChats);
   const [notice, setNotice] = useState('');
   async function changeMemory() {
@@ -60,7 +68,11 @@ function Settings() {
 
         <Panel
           title="Chat privacy"
-          description="When enabled, chat content may be stored with Supermemory for future personalization. Turning it off does not erase previous chats."
+          description={
+            services && !services.supermemoryConfigured
+              ? 'Supermemory is not configured. Enabling this saves chat history in the app database only.'
+              : 'Enabling this saves chats in the app database and may send content to Supermemory when configured. Turning it off does not erase previous chats.'
+          }
         >
           <label>
             <input type="checkbox" checked={remember} onChange={changeMemory} /> Remember my chats
