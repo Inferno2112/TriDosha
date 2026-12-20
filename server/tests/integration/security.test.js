@@ -313,4 +313,53 @@ describe('Phase 1: Backend correctness, validation, auth, rate limiting, and pri
       expect(chatLimited.body.error.code).toBe('RATE_LIMITED');
     });
   });
+
+  it('saves quiz and emergency snapshots and isolates chat tools', async () => {
+    const api = createApp({ chatRateLimiter: createChatRateLimiter(50) });
+    const register = async (name) =>
+      (
+        await request(api)
+          .post('/api/auth/register')
+          .send({ name, email: name + '@example.org', password: 'password123' })
+      ).body.data;
+    const a = await register('Alice'),
+      b = await register('Bobby');
+    const post = (url, data) =>
+      request(api)
+        .post('/api/' + url)
+        .set('Authorization', 'Bearer ' + a.token)
+        .send(data);
+    const quiz = await post('prakriti/submit', { answers: Array(20).fill(1) });
+    expect(quiz.body.data.result.pitta).toBe(100);
+    const snapshot = await post('assessments', {
+      symptom: 'cold and chest pain',
+      wake_up_time: '09:00',
+      sleep_time: '01:00',
+    });
+    expect(snapshot.body.data.triage.level).toBe('emergency');
+    expect(snapshot.body.data.routine).toEqual([]);
+    expect(snapshot.body.data.recommendations.remedies).toEqual([]);
+    const { toolsFor } = require('../../src/modules/ai/agent');
+    expect(
+      await toolsFor(b.user.id).getMyRecentAssessments.execute({ limit: 5, userId: a.user.id }),
+    ).toEqual([]);
+    await User.updateOne({ _id: a.user.id }, { 'preferences.rememberChats': true });
+    const response = await post('chat', { messages: [{ role: 'user', content: 'chest pain' }] });
+    expect(response.text).toContain('112');
+    const url = '/api/conversations/' + response.headers['x-conversation-id'];
+    expect(
+      (
+        await request(api)
+          .get(url)
+          .set('Authorization', 'Bearer ' + b.token)
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(api)
+          .get(url)
+          .set('Authorization', 'Bearer ' + a.token)
+      ).body.data,
+    ).toHaveLength(2);
+  });
 });

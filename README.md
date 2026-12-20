@@ -1,98 +1,73 @@
 # TriDosha AI
 
-TriDosha AI is a preventive wellness and Ayurveda-inspired lifestyle companion. It helps users log mild daily symptoms, explore traditional dosha-aligned routines and dietary guidance, track symptom history, and converse with an Ayurvedic wellness assistant.
+[![CI](https://github.com/Inferno2112/TriDosha/actions/workflows/ci.yml/badge.svg)](https://github.com/Inferno2112/TriDosha/actions/workflows/ci.yml)
 
-## Screenshots
+TriDosha is a wellness journal with symptom search, a draft Prakriti quiz, daily schedules, saved assessments and an optional chat assistant.
 
-> _Screenshots placeholder — add UI captures of the Landing page, Dashboard, Assessment flow, Result view, and Chat here._
+## Run locally
+
+Use Node 24, npm and MongoDB. From the repository root, create a local configuration on first setup. Keep an existing server/.env if you already have one.
+
+```sh
+cp -n server/.env.example server/.env
+openssl rand -hex 32
+```
+
+Set JWT_SECRET in server/.env to the random value printed above. Set MONGO_URI to your local database and start MongoDB. Leave provider keys empty for offline checks.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the client](http://localhost:5173) and create a test account. Check [API health](http://localhost:5001/api/health). The Vite proxy forwards /api requests. Docker users can instead run `docker compose up --build` after setting the secret. Compose runs its own MongoDB with a named volume.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  User["Browser (React 19 + Vite 8 + Tailwind v4)"] -->|"REST + JWT Bearer (/api/auth, /api/health, /api/recommendations)"| Express["Express API (/server, port 5001)"]
-  Express --> Mongo["MongoDB (Users & HealthLogs)"]
-  Express --> Data["ayurvedaData.json (100 symptom profiles)"]
-  User -->|"POST /api/chat (streaming)"| Chat["Vite API Plugin / Vercel Handler (client/api/chat.js)"]
-  Chat --> Gemini["Google Gemini (@ai-sdk/google)"]
-  Chat -.->|"Optional long-term memory"| Supermemory["Supermemory"]
+    Browser[React and Vite] -->|/api| API[Express]
+    API --> MongoDB
+    API --> Rules[Matching, triage and schedules]
+    API -->|Optional| Gemini
+    API -->|Opt-in chat memory| Supermemory
 ```
 
-## Project Structure
+| Endpoint under /api | Methods and purpose |
+| --- | --- |
+| health, knowledge/symptoms?q= | GET public liveness or candidate search |
+| auth/register, auth/login, auth/refresh, auth/logout | POST session lifecycle |
+| auth/me | GET account |
+| assessments, assessments/:id | POST a check-in, GET paginated history or one stored result |
+| analytics/summary | GET last 30 days |
+| prakriti/questions, prakriti/submit | GET prompts and last score, POST 20 choices |
+| chat | POST authenticated UI messages |
+| conversations, conversations/:id | GET list or messages, PATCH title, DELETE conversation |
+| users/me/preferences, users/me/export, users/me | PATCH memory consent, GET export, DELETE account |
 
-```text
-TriDosha/
-├── client/          # React 19 + Vite 8 + Tailwind v4 frontend (and current /api/chat handler)
-├── server/          # Express + MongoDB REST API (auth, symptom assessment, history, recommendations)
-├── .agents/         # Agent skill notes
-└── package.json     # npm workspaces root with concurrently dev runner
+Access tokens live in memory. A rotating HTTP-only cookie restores sessions on reload. The browser keeps the current profile and latest result in session storage. Serve the API through a same-site proxy in production and set explicit CORS origins.
+
+## Checks
+
+```sh
+npm run validate:data
+npm run lint
+npm test
+npm run test:coverage --workspace=server
+npm run build
+npm run eval
 ```
 
-## Setup
+The integration tests use temporary MongoDB. Set MONGOMS_SYSTEM_BINARY to a local mongod executable to avoid a binary download. With the dev servers and Google Chrome running, `node e2e/smoke.cjs` checks signup, quiz, overnight assessment, history and emergency chat at 360 px. It deletes its temporary account.
 
-### Prerequisites
+See [offline evaluation](docs/evals.md) and [design notes](docs/decisions/refinement.md). The production entry bundle went from 1,352.53 to 265.55 kB minified on the local Node 24 build. The separate Three.js chunk is 525 kB and loads only on Home with motion enabled.
 
-- Node.js 20+ and npm 10+
-- MongoDB running locally on `127.0.0.1:27017` (or a valid MongoDB Atlas connection string)
+## Provider configuration
 
-### 1. Clone and install dependencies
+Set GOOGLE_GENERATIVE_AI_API_KEY and choose a supported GEMINI_MODEL to enable general chat. Messages and requested records can then be sent to Gemini. ENABLE_AI_PARSER defaults to false. Enabling it also sends eligible assessment text for structured parsing. Configure SUPERMEMORY_API_KEY only after reviewing third-party retention. The Settings toggle enables local chat history and, if configured, external memory. Deleting a chat removes local messages. Account deletion attempts external cleanup, which can fail independently.
 
-```bash
-git clone https://github.com/Inferno2112/TriDosha.git
-cd TriDosha
-npm i
-```
+## Limitations and disclaimer
 
-### 2. Configure environment variables
+This educational prototype is unsuitable for clinical decisions. Input rules can miss emergencies or flag unrelated text. Do not rely on the app to decide whether to seek help. The quiz and seasonal weights are illustrative and require expert review. All 100 legacy profiles are unreviewed. No remedy instructions are published from them. A qualified reviewer must supply sources, preparation, precautions and complete remedies before marking any entry reviewed. Use `npm run embed:corpus` after review to build embeddings. Provider calls may incur fees.
 
-Create `.env` files for both workspaces from their examples:
-
-```bash
-cp client/.env.example client/.env
-cp server/.env.example server/.env
-```
-
-Edit `server/.env` and set `MONGO_URI` and a strong `JWT_SECRET`. Optionally add `GOOGLE_GENERATIVE_AI_API_KEY` to `client/.env` to enable `/chat`.
-
-### 3. Run in development
-
-```bash
-npm run dev
-```
-
-- Client dev server: `http://localhost:5173`
-- Express API server: `http://localhost:5001`
-
-## Environment Variables
-
-### Server (`server/.env`)
-
-| Variable       | Required | Default | Description                                                                                           |
-| -------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `PORT`         | No       | `5001`  | Port for the Express API server                                                                       |
-| `MONGO_URI`    | Yes      | —       | MongoDB connection URI (e.g. `mongodb://127.0.0.1:27017/TriDoshaAI`)                                  |
-| `JWT_SECRET`   | Yes      | —       | Secret used to sign and verify JWT authentication tokens                                              |
-| `CORS_ORIGINS` | Yes      | —       | Comma-separated list of allowed frontend origins (e.g. `http://localhost:5173,http://127.0.0.1:5173`) |
-
-### Client (`client/.env`)
-
-| Variable                       | Required    | Default                     | Description                                                                                                     |
-| ------------------------------ | ----------- | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL`            | No          | `http://localhost:5001/api` | Base URL for the Express backend API                                                                            |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | For `/chat` | —                           | Server-side Gemini API key read by `client/vite.config.js` for `client/api/chat.js` (never prefix with `VITE_`) |
-| `SUPERMEMORY_API_KEY`          | No          | —                           | Optional Supermemory API key for chat memory recall                                                             |
-
-## Scripts
-
-Run all commands from the repository root:
-
-| Script          | Description                                    |
-| --------------- | ---------------------------------------------- |
-| `npm run dev`   | Starts both `server` and `client` concurrently |
-| `npm run build` | Builds the production Vite bundle in `client/` |
-| `npm run lint`  | Runs ESLint across `client` and `server`       |
-| `npm test`      | Runs workspace test suites                     |
-
-## Medical Disclaimer
-
-TriDosha AI is an informational and preventive wellness tool inspired by traditional Ayurvedic principles. It does **not** provide medical diagnoses, prescribe treatments or dosages, or replace professional medical advice. Always consult a qualified physician or healthcare provider for severe, persistent, or concerning symptoms.
+The offline evaluation uses development fixtures. Live model quality, citation validity, external memory deletion, Docker startup, public hosting and Lighthouse scores remain unverified. Chat buffers the response for safety checks before delivery. The token counter is an estimate and cannot enforce a hard spending cap. Use provider limits before connecting a paid key.

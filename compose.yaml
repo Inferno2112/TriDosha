@@ -1,0 +1,27 @@
+services:
+  mongo:
+    image: mongo:8
+    volumes:
+      - records:/data/db
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    depends_on: [mongo]
+    env_file: server/.env
+    environment:
+      PORT: 5001
+      MONGO_URI: mongodb://mongo:27017/TriDoshaAI
+      CORS_ORIGINS: http://localhost:5173
+    ports: ["127.0.0.1:5001:5001"]
+  client:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      target: web
+    depends_on: [api]
+    environment:
+      API_PROXY: http://api:5001
+    ports: ["127.0.0.1:5173:5173"]
+volumes:
+  records:
